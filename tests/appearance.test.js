@@ -4,6 +4,7 @@ import {
   getDefaultAppearanceColors,
   normalizeAppearanceSettings
 } from '../src/core/appearance.js';
+import { migrateState } from '../src/storage/schema.js';
 
 function createStyledElement() {
   const properties = new Map();
@@ -60,5 +61,13 @@ describe('Personalização de aparência', () => {
       radiusScale: 1.3,
       fontScale: 0.9
     });
+  });
+
+  it('preserva e sincroniza o tema claro ao migrar dados salvos', () => {
+    const migrated = migrateState({
+      settings: { theme: 'dark', themeMode: 'light' }
+    });
+
+    expect(migrated.settings.themeMode).toBe('light');
   });
 });

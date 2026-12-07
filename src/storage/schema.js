@@ -456,11 +456,9 @@ export function migrateState(raw, sidecar = {}) {
     ...state.settings,
     ...(source.settings && typeof source.settings === 'object' ? source.settings : {})
   };
-  if (!source.settings || typeof source.settings.themeMode !== 'string') {
-    state.settings.themeMode = ['light', 'dark'].includes(state.settings.theme)
-      ? state.settings.theme
-      : 'dark';
-  }
+  state.settings.themeMode = ['light', 'dark'].includes(state.settings.themeMode)
+    ? state.settings.themeMode
+    : (['light', 'dark'].includes(state.settings.theme) ? state.settings.theme : 'dark');
   if (source.settings?.notificationsEnabled === undefined
     && typeof source.settings?.notifications === 'boolean') {
     state.settings.notificationsEnabled = source.settings.notifications;

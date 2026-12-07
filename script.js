@@ -172,6 +172,13 @@ const charts = {
 };
 
 const labelsMonths = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+
+function formatDatePtBr(value) {
+  if (typeof value !== 'string') return '';
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : value;
+}
+
 let deferredInstallPrompt = null;
 let activeModalTrigger = null;
 let activeMissionsTrigger = null;
@@ -498,7 +505,7 @@ const exportManager = {
         const valueCents = Number.isSafeInteger(transaction.valueCents)
           ? transaction.valueCents
           : toCents(transaction.value);
-        return `<tr><td>${sanitizeHtml(transaction.date)}</td><td>${type}</td><td>${sanitizeHtml(category?.name || transaction.category)}</td><td>${sanitizeHtml(transaction.description)}</td><td>${formatCurrencyFromCents(valueCents)}</td><td>${sanitizeHtml(formatStatus(transaction.status))}</td></tr>`;
+        return `<tr><td>${sanitizeHtml(formatDatePtBr(transaction.date))}</td><td>${type}</td><td>${sanitizeHtml(category?.name || transaction.category)}</td><td>${sanitizeHtml(transaction.description)}</td><td>${formatCurrencyFromCents(valueCents)}</td><td>${sanitizeHtml(formatStatus(transaction.status))}</td></tr>`;
       }).join('');
 
     let projectionRows = forecast.map((item) => `
@@ -726,7 +733,7 @@ function renderTrashStatus() {
     const data = item.data || {};
     const label = data.name || data.description || data.title || item.type;
     return `<div class="trash-item">
-      <span>${sanitizeHtml(label)} · ${sanitizeHtml(item.type)} · ${sanitizeHtml(item.deletedAt?.slice(0, 10) || '')}</span>
+      <span>${sanitizeHtml(label)} · ${sanitizeHtml(item.type)} · ${sanitizeHtml(formatDatePtBr(item.deletedAt?.slice(0, 10) || ''))}</span>
       <button type="button" class="secondary-button small" data-action="restore-trash" data-id="${sanitizeHtml(item.id)}" aria-label="Restaurar ${sanitizeHtml(label)}">Restaurar</button>
     </div>`;
   }).join('');
@@ -2043,6 +2050,17 @@ function applyTheme() {
   const root = document.documentElement;
   document.body.classList.toggle('theme-light', state.settings.themeMode === 'light');
   document.body.classList.toggle('theme-dark', state.settings.themeMode === 'dark');
+  root.classList.toggle('theme-light', state.settings.themeMode === 'light');
+  root.classList.toggle('theme-dark', state.settings.themeMode === 'dark');
+  root.dataset.theme = state.settings.themeMode;
+  document.body.dataset.theme = state.settings.themeMode;
+  const themeColor = document.querySelector('meta[name="theme-color"]');
+  if (themeColor) {
+    themeColor.setAttribute(
+      'content',
+      state.settings.themeMode === 'light' ? '#f4f7fb' : '#0b1220'
+    );
+  }
   state.settings = normalizeAppearanceSettings(state.settings);
   applyAppearance(state.settings, root, document.body);
   syncInterfaceMode(state.settings, document.body);
@@ -2088,13 +2106,6 @@ function showToast(message, type = 'success') {
 
 // ==================== FUNÇÕES DE SEGURANÇA ====================
 
-function showAdminWarning() {
-  const modal = document.getElementById('adminWarningModal');
-  if (modal) {
-    activateModal(modal);
-  }
-}
-
 const BACKUP_HISTORY_KEY = 'LuminaFin-backup-history-v1';
 const BACKUP_SNOOZE_KEY = 'LuminaFin-backup-reminder-snooze-v1';
 
@@ -2111,6 +2122,7 @@ function renderBackupReminder() {
   const reminder = document.getElementById('backupReminder');
   const message = document.getElementById('backupReminderMessage');
   if (!reminder || !message || !state) return;
+  const dashboardActive = document.querySelector('.page-panel.active')?.id === 'dashboard';
   let snoozedUntil = '';
   try {
     snoozedUntil = window.localStorage.getItem(BACKUP_SNOOZE_KEY) || '';
@@ -2124,7 +2136,7 @@ function renderBackupReminder() {
     stateUpdatedAt: state.updatedAt,
     snoozedUntil
   });
-  reminder.hidden = !reminderText;
+  reminder.hidden = !reminderText || !dashboardActive;
   if (reminderText) message.textContent = reminderText;
 }
 
@@ -2236,7 +2248,8 @@ function showDangerConfirmModal(title, warningText, confirmWord, callback) {
   wordElement.textContent = confirmWord;
   input.value = '';
   input.placeholder = `Digite: ${confirmWord}`;
-  submitBtn.disabled = true;
+  const simpleConfirmation = !confirmWord;
+  submitBtn.disabled = simpleConfirmation ? false : true;
   submitBtn.textContent = 'Confirmar Ação';
   
   // Remove previous listeners by cloning
@@ -2244,12 +2257,17 @@ function showDangerConfirmModal(title, warningText, confirmWord, callback) {
   form.parentNode.replaceChild(newForm, form);
   const newInput = newForm.querySelector('#dangerConfirmInput');
   const newSubmitBtn = newForm.querySelector('#dangerSubmitBtn');
-  
-  // Validar input em tempo real
-  newInput.addEventListener('input', () => {
-    const isValid = newInput.value === confirmWord;
-    newSubmitBtn.disabled = !isValid;
-  });
+  const confirmLabel = newInput.closest('label');
+  if (simpleConfirmation) {
+    confirmLabel.hidden = true;
+    newSubmitBtn.disabled = false;
+  } else {
+    confirmLabel.hidden = false;
+    newInput.addEventListener('input', () => {
+      const isValid = newInput.value === confirmWord;
+      newSubmitBtn.disabled = !isValid;
+    });
+  }
   
   // Submit handler
   newForm.addEventListener('submit', (e) => {
@@ -2534,7 +2552,6 @@ function buildNavigation() {
     });
     const target = button.dataset.target;
 
-    if (target === 'admin') showAdminWarning();
     document.querySelectorAll('.page-panel').forEach((panel) => {
       const selected = panel.id === target;
       panel.classList.toggle('active', selected);
@@ -2554,6 +2571,7 @@ function buildNavigation() {
     else if (target === 'help') renderHelpPage();
     else if (target === 'coffers') renderCoffers();
     else if (target === 'creditCards') renderCreditCards();
+    renderBackupReminder();
     closeMobileMenu();
   };
   dom.navLinks.forEach((button) => {
@@ -3114,7 +3132,7 @@ function renderTransactionTable() {
     const safeDescription = sanitizeHtml(getTransactionDescriptionLabel(item));
     const safePayment = sanitizeHtml(item.payment || '-');
     return `<tr>
-      <td>${item.date}</td>
+      <td>${sanitizeHtml(formatDatePtBr(item.date))}</td>
       <td>${categoryLabel}</td>
       <td>${safeSubcategory}</td>
       <td>${item.sourceType === 'creditInvoicePayment' ? 'Saída · fatura' : item.type === 'income' ? 'Entrada' : item.type === 'transfer' ? 'Transferência' : 'Saída'}</td>
@@ -3149,7 +3167,7 @@ function renderUpcomingTransactions() {
     const detail = category?.name || coffer?.name || item.category || 'Sem categoria';
     const valueCents = Number.isSafeInteger(item.valueCents) ? item.valueCents : toCents(item.value);
     return `<article class="upcoming-row">
-      <time datetime="${sanitizeHtml(item.date)}">${sanitizeHtml(item.date)}</time>
+      <time datetime="${sanitizeHtml(item.date)}">${sanitizeHtml(formatDatePtBr(item.date))}</time>
       <div class="upcoming-description"><strong>${sanitizeHtml(getTransactionDescriptionLabel(item))}</strong><span>${sanitizeHtml(detail)}</span></div>
       <span class="status-pill status-${sanitizeHtml(item.status)}">${sanitizeHtml(formatStatus(item.status))}</span>
       <strong class="upcoming-value">${item.type === 'expense' ? '−' : '+'}${formatCurrencyFromCents(valueCents)}</strong>
@@ -3580,7 +3598,7 @@ function renderInvoicePaymentHistory(invoice) {
   return `<details class="invoice-payment-history">
     <summary>Histórico de pagamentos (${history.length})</summary>
     <ul>${history.map((payment) => `<li>
-      <span>${sanitizeHtml(payment.date)} · ${sanitizeHtml(payment.source)}</span>
+      <span>${sanitizeHtml(formatDatePtBr(payment.date))} · ${sanitizeHtml(payment.source)}</span>
       <strong>${formatCurrencyFromCents(payment.amountCents)}</strong>
       <button type="button" class="secondary-button small" data-action="edit" data-id="${sanitizeHtml(payment.transactionId)}">Ver lançamento</button>
     </li>`).join('')}</ul>
@@ -4945,6 +4963,7 @@ function openDeviceSyncModal() {
   document.getElementById('syncPackageOutput').value = '';
   document.getElementById('syncPackageInput').value = '';
   document.getElementById('syncDownloadPackageButton').disabled = true;
+  document.getElementById('syncCopyPackageButton').disabled = true;
   updateSyncStatus('Escolha uma forma de transferência.');
   activateModal(document.getElementById('deviceSyncModal'));
 }
@@ -4955,8 +4974,15 @@ async function createSyncQrPackage() {
     const packageText = await encodeSyncPackage(envelope);
     document.getElementById('syncPackageOutput').value = packageText;
     document.getElementById('syncDownloadPackageButton').disabled = false;
-    renderSyncQr(document.getElementById('syncPackageQr'), packageText);
-    updateSyncStatus(`Pacote pronto (${Math.ceil(packageText.length / 1024)} KB codificados). Use o QR se couber ou baixe o arquivo.`);
+    document.getElementById('syncCopyPackageButton').disabled = false;
+    const qrImage = document.getElementById('syncPackageQr');
+    if (packageText.length > 2200) {
+      qrImage.hidden = true;
+      updateSyncStatus(`Pacote preparado (${Math.ceil(packageText.length / 1024)} KB). Ele é grande para um único QR; use Copiar código ou baixar o arquivo.`);
+    } else {
+      renderSyncQr(qrImage, packageText);
+      updateSyncStatus(`Pacote pronto (${Math.ceil(packageText.length / 1024)} KB codificados). Use o QR, copie o código ou baixe o arquivo.`);
+    }
     return packageText;
   } catch (error) {
     updateSyncStatus(`Não foi possível gerar o pacote: ${error.message}`, true);
@@ -5539,6 +5565,7 @@ function attachEventListeners() {
   document.getElementById('syncConnectAnswerButton')?.addEventListener('click', connectP2PSyncAnswer);
   document.getElementById('syncCopyOfferButton')?.addEventListener('click', () => copySyncText('syncOfferSignal'));
   document.getElementById('syncCopyAnswerButton')?.addEventListener('click', () => copySyncText('syncAnswerSignal'));
+  document.getElementById('syncCopyPackageButton')?.addEventListener('click', () => copySyncText('syncPackageOutput'));
   document.getElementById('syncExportPackageButton')?.addEventListener('click', createSyncQrPackage);
   document.getElementById('syncDownloadPackageButton')?.addEventListener('click', downloadSyncPackage);
   document.getElementById('syncImportPackageButton')?.addEventListener('click', importSyncPackageInput);
@@ -6658,8 +6685,8 @@ function handleTableActions(event) {
   if (type === 'delete') {
     showDangerConfirmModal(
       'Excluir lançamento',
-      'Deseja mover este lançamento para a lixeira?',
-      'EXCLUIR',
+      'Este lançamento será movido para a lixeira por 30 dias. Você poderá restaurá-lo em Configurações, na seção Dados.',
+      null,
       () => {
         runProtectedDestructiveAction(() => {
           const transaction = state.transactions.find((item) => item.id === id);
@@ -6787,7 +6814,7 @@ function renderMonthCloseSummary() {
   </section>`;
   const pendingContent = summary.pendingTransactions.length
     ? `<ul>${summary.pendingTransactions.map((transaction) => `<li>
-      <span>${sanitizeHtml(transaction.date)} · ${sanitizeHtml(getTransactionDescriptionLabel(transaction))} · ${transaction.status === 'scheduled' ? 'Agendado' : 'Pendente'}</span>
+      <span>${sanitizeHtml(formatDatePtBr(transaction.date))} · ${sanitizeHtml(getTransactionDescriptionLabel(transaction))} · ${transaction.status === 'scheduled' ? 'Agendado' : 'Pendente'}</span>
       <strong>${formatCurrencyFromCents(transaction.valueCents)}</strong>
       <button type="button" class="secondary-button small" data-action="edit" data-id="${sanitizeHtml(transaction.id)}">Revisar</button>
     </li>`).join('')}</ul>`
@@ -6814,7 +6841,7 @@ function renderMonthCloseSummary() {
     ? `<p>Rendimentos no período: <strong>${formatCurrencyFromCents(summary.cofferYieldCents)}</strong></p><ul>${summary.cofferMovements.map((transaction) => {
       const coffer = state.coffers.find((item) => item.id === transaction.cofferId);
       return `<li>
-        <span>${sanitizeHtml(transaction.date)} · ${sanitizeHtml(coffer?.name || 'Cofrinho')} · ${sanitizeHtml(transaction.cofferOperation || 'movimentação')}</span>
+        <span>${sanitizeHtml(formatDatePtBr(transaction.date))} · ${sanitizeHtml(coffer?.name || 'Cofrinho')} · ${sanitizeHtml(transaction.cofferOperation || 'movimentação')}</span>
         <strong>${formatCurrencyFromCents(transaction.valueCents)}</strong>
         <button type="button" class="secondary-button small" data-action="edit" data-id="${sanitizeHtml(transaction.id)}">Ver</button>
       </li>`;
@@ -7563,41 +7590,45 @@ function checkSmartAlerts() {
 function displayAlerts(alerts) {
   const container = document.getElementById('alertsContainer');
   if (!container) {
-    // Criar container de alertas se não existir
-    const alertsDiv = document.createElement('div');
-    alertsDiv.id = 'alertsContainer';
-    alertsDiv.className = 'alerts-container';
-    document.body.appendChild(alertsDiv);
+    return;
   }
+  container.replaceChildren();
 
-  const alertsContainer = document.getElementById('alertsContainer');
+  let dismissed = [];
+  try {
+    dismissed = JSON.parse(localStorage.getItem('LuminaFin-dismissed-alerts-v1') || '[]');
+  } catch {
+    dismissed = [];
+  }
+  const uniqueAlerts = Array.from(new Map(
+    alerts.map((alert) => [alert.message, alert])
+  ).values()).filter((alert) => !dismissed.includes(alert.message));
 
-  alerts.forEach((alert, index) => {
-    setTimeout(() => {
-      const alertElement = document.createElement('div');
-      alertElement.className = `alert-banner alert-${alert.type}`;
-      const icon = document.createElement('i');
-      icon.className = 'fa-solid fa-exclamation-triangle';
-      icon.setAttribute('aria-hidden', 'true');
-      const message = document.createElement('span');
-      message.textContent = `${alert.icon} ${alert.message}`;
-      const dismiss = document.createElement('button');
-      dismiss.type = 'button';
-      dismiss.className = 'alert-dismiss';
-      dismiss.setAttribute('aria-label', 'Dispensar alerta');
-      dismiss.textContent = '×';
-      dismiss.addEventListener('click', () => alertElement.remove());
-      alertElement.append(icon, message, dismiss);
-
-      alertsContainer.appendChild(alertElement);
-
-      // Auto-remover após 10 segundos
-      setTimeout(() => {
-        if (alertElement.parentElement) {
-          alertElement.remove();
-        }
-      }, 10000);
-    }, index * 500); // Delay para mostrar alertas sequencialmente
+  container.hidden = uniqueAlerts.length === 0;
+  uniqueAlerts.forEach((alert) => {
+    const alertElement = document.createElement('div');
+    alertElement.className = `alert-banner alert-${alert.type}`;
+    const icon = document.createElement('i');
+    icon.className = 'fa-solid fa-exclamation-triangle';
+    icon.setAttribute('aria-hidden', 'true');
+    const message = document.createElement('span');
+    message.textContent = `${alert.icon} ${alert.message}`;
+    const dismiss = document.createElement('button');
+    dismiss.type = 'button';
+    dismiss.className = 'alert-dismiss';
+    dismiss.setAttribute('aria-label', 'Dispensar alerta');
+    dismiss.textContent = '×';
+    dismiss.addEventListener('click', () => {
+      dismissed.push(alert.message);
+      localStorage.setItem(
+        'LuminaFin-dismissed-alerts-v1',
+        JSON.stringify(Array.from(new Set(dismissed)))
+      );
+      alertElement.remove();
+      container.hidden = container.children.length === 0;
+    });
+    alertElement.append(icon, message, dismiss);
+    container.appendChild(alertElement);
   });
 }
 
