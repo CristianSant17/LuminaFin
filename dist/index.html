@@ -1,0 +1,2119 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>LuminaFin | Gestão Financeira Pessoal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js" defer></script>
+  <script type="module" src="script.js"></script>
+</head>
+<body class="theme-light">
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-icon"><i class="fa-solid fa-wallet"></i></div>
+        <div>
+          <h1>LuminaFin</h1>
+          <p>Controle financeiro completo</p>
+        </div>
+        <button class="sidebar-close-button" id="sidebarCloseButton" type="button" aria-label="Fechar menu de navegação">
+          <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+        </button>
+      </div>
+      <nav class="nav-menu" aria-label="Navegação principal" role="tablist">
+        <button class="nav-link active" role="tab" aria-selected="true" aria-controls="dashboard" data-target="dashboard"><i class="fa-solid fa-house"></i> Dashboard</button>
+        <button class="nav-link" role="tab" aria-selected="false" aria-controls="transactions" data-target="transactions"><i class="fa-solid fa-file-invoice-dollar"></i> Lançamentos</button>
+        <button class="nav-link" role="tab" aria-selected="false" aria-controls="creditCards" data-target="creditCards"><i class="fa-solid fa-credit-card"></i> Cartões</button>
+        <button class="nav-link" role="tab" aria-selected="false" aria-controls="coffers" data-target="coffers"><i class="fa-solid fa-piggy-bank"></i> Cofrinhos</button>
+        <button class="nav-link" role="tab" aria-selected="false" aria-controls="fixed" data-target="fixed"><i class="fa-solid fa-repeat"></i> Gastos Fixos</button>
+        <button class="nav-link" role="tab" aria-selected="false" aria-controls="categories" data-target="categories"><i class="fa-solid fa-folder-open"></i> Categorias</button>
+        <button class="nav-link" role="tab" aria-selected="false" aria-controls="reports" data-target="reports"><i class="fa-solid fa-chart-line"></i> Relatórios</button>
+        <button class="nav-link" role="tab" aria-selected="false" aria-controls="help" data-target="help"><i class="fa-solid fa-question-circle"></i> Tenho Dúvida</button>
+        <button class="nav-link" role="tab" aria-selected="false" aria-controls="admin" data-target="admin"><i class="fa-solid fa-gear"></i> Configurações</button>
+      </nav>
+      <div class="sidebar-footer">
+        <div class="toggle-theme">
+          <span>Dark</span>
+          <label class="switch">
+            <input type="checkbox" id="themeToggle" aria-label="Alternar tema claro e escuro" />
+            <span class="slider"></span>
+          </label>
+          <span>Light</span>
+        </div>
+        <button class="secondary-button" id="backupButton"><i class="fa-solid fa-download"></i> Backup</button>
+        <button class="secondary-button" id="openDeviceSyncButton"><i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> Sincronizar dispositivos</button>
+        <button class="secondary-button" id="installAppButton"><i class="fa-solid fa-download"></i> Instalar app </button>
+      </div>
+    </aside>
+    <div class="sidebar-backdrop" id="sidebarBackdrop" aria-hidden="true"></div>
+    <nav class="mobile-quick-nav" aria-label="Acesso rápido">
+      <button type="button" data-mobile-target="dashboard" aria-label="Dashboard">
+        <i class="fa-solid fa-house" aria-hidden="true"></i><span>Início</span>
+      </button>
+      <button type="button" data-mobile-target="transactions" aria-label="Lançamentos">
+        <i class="fa-solid fa-list" aria-hidden="true"></i><span>Movim.</span>
+      </button>
+      <button type="button" class="mobile-quick-add" id="mobileQuickAdd" aria-label="Novo lançamento">
+        <i class="fa-solid fa-plus" aria-hidden="true"></i><span>Novo</span>
+      </button>
+      <button type="button" id="mobileQuickPocket" aria-label="Abrir Cabe no bolso?">
+        <i class="fa-solid fa-calculator" aria-hidden="true"></i><span>Simular</span>
+      </button>
+      <button type="button" data-mobile-target="creditCards" aria-label="Cartões">
+        <i class="fa-solid fa-credit-card" aria-hidden="true"></i><span>Cartões</span>
+      </button>
+      <button type="button" data-mobile-target="coffers" aria-label="Cofrinhos">
+        <i class="fa-solid fa-piggy-bank" aria-hidden="true"></i><span>Cofrinhos</span>
+      </button>
+    </nav>
+    <main class="content">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="hamburger-button" id="menuToggleButton" aria-label="Abrir menu de navegação" aria-expanded="false" aria-controls="sidebar">
+            <span></span>
+            <span></span>
+            <span></span>
+          </button>
+          <h2 id="pageTitle" tabindex="-1">Dashboard</h2>
+          <p class="subtitle">Visão completa das finanças pessoais e metas mensais</p>
+        </div>
+        <div class="topbar-actions">
+          <button class="secondary-button" id="openPurchaseChecker"><i class="fa-solid fa-calculator" aria-hidden="true"></i> Cabe no bolso?</button>
+          <button class="primary-button" id="openAddTransaction"><i class="fa-solid fa-plus"></i> Novo lançamento</button>
+        </div>
+      </header>
+      <aside class="backup-reminder" id="backupReminder" aria-live="polite" hidden>
+        <div>
+          <strong>Proteja seus dados</strong>
+          <p id="backupReminderMessage"></p>
+        </div>
+        <div class="backup-reminder-actions">
+          <button type="button" class="primary-button small" id="openBackupFromReminder">Fazer backup</button>
+          <button type="button" class="secondary-button small" id="snoozeBackupReminder">Lembrar em 7 dias</button>
+          <button type="button" class="icon-button" id="dismissBackupReminder" aria-label="Dispensar lembrete por 30 dias">×</button>
+        </div>
+      </aside>
+      <aside class="service-worker-update-banner" id="serviceWorkerUpdateBanner" role="region" aria-label="Atualização do aplicativo" aria-live="polite" hidden>
+        <div>
+          <strong>Nova versão do LuminaFin disponível</strong>
+          <p>Atualize para carregar a versão mais recente. Seus dados locais serão preservados.</p>
+        </div>
+        <div class="service-worker-update-actions">
+          <button type="button" class="primary-button small" id="activateServiceWorkerUpdate">Atualizar agora</button>
+          <button type="button" class="secondary-button small" id="dismissServiceWorkerUpdate">Depois</button>
+        </div>
+      </aside>
+
+      <!-- Dashboard -->
+      <section class="page-panel active" id="dashboard">
+        <div class="panel-header">
+          <div>
+            <h3>Dashboard principal</h3>
+            <p>Escolha ano e mês para ver o saldo real e comparar com o mês anterior.</p>
+            <p id="dashboardFilterSummary" class="filter-summary" aria-live="polite" title="O período filtrado determina quais lançamentos entram no cálculo. Se um mês estiver selecionado, o saldo anterior inclui o fechamento do mês anterior.">Selecione o período para ver os dados.</p>
+          </div>
+          <div class="filter-row">
+            <label>
+              Ano
+              <select id="dashboardYear" aria-describedby="dashboardFilterSummary"></select>
+            </label>
+            <label>
+              Mês
+              <select id="dashboardMonth" aria-describedby="dashboardFilterSummary"></select>
+            </label>
+            <button type="button" class="secondary-button" id="openAddInitialBalance"><i class="fa-solid fa-wallet" aria-hidden="true"></i> Saldo inicial</button>
+            <button type="button" class="secondary-button" id="openMonthCloseDashboard"><i class="fa-solid fa-calendar-check" aria-hidden="true"></i> Fechar mês</button>
+          </div>
+        </div>
+        <div class="dashboard-empty-state" id="dashboardEmptyState" hidden>
+          <div class="empty-state-mark" aria-hidden="true"><i class="fa-solid fa-book-open"></i></div>
+          <h3>Comece pelo seu dinheiro de hoje</h3>
+          <p>Registre um saldo inicial ou o primeiro lançamento. Cofrinhos e projeções podem ser configurados depois, sem misturar estimativas com seu saldo real.</p>
+          <div class="empty-state-actions">
+            <button type="button" class="primary-button" id="emptyAddTransaction"><i class="fa-solid fa-plus" aria-hidden="true"></i> Novo lançamento</button>
+            <button type="button" class="secondary-button" id="emptyAddInitialBalance"><i class="fa-solid fa-wallet" aria-hidden="true"></i> Informar saldo</button>
+            <button type="button" class="secondary-button" id="emptyOpenCoffers"><i class="fa-solid fa-piggy-bank" aria-hidden="true"></i> Conhecer cofrinhos</button>
+          </div>
+          <section class="setup-steps" aria-labelledby="setupStepsTitle">
+            <h4 id="setupStepsTitle">Sua missão principal</h4>
+            <article class="setup-mission">
+              <span class="missions-kicker" id="missionPrimaryTrack">Trilha 1 — Só o básico para começar</span>
+              <strong id="missionPrimaryTitle">Registrar o saldo inicial</strong>
+              <p id="missionPrimaryDescription">Informe quanto existe na conta antes dos próximos lançamentos.</p>
+              <button type="button" class="primary-button" id="missionPrimaryAction">Começar agora</button>
+              <button type="button" class="text-button" id="openMissionsFromSetup">Ver trilhas e próximas etapas</button>
+            </article>
+            <div class="setup-demo">
+              <div><strong>Quer apenas explorar?</strong><p>Carregue dados demonstrativos separados dos seus dados reais.</p></div>
+              <button type="button" class="secondary-button" id="loadDemoDataButton">Carregar dados de exemplo</button>
+            </div>
+          </section>
+        </div>
+        <div class="demo-mode-banner" id="demoModeBanner" hidden>
+          <p>Você está explorando dados demonstrativos. Seus dados reais não são misturados a este conjunto.</p>
+          <button type="button" class="danger-button" id="clearDemoDataButton">Limpar demonstração e começar do zero</button>
+        </div>
+        <div class="chapter-tabs" role="tablist" aria-label="Capítulos do Dashboard" data-chapter-group="dashboard">
+          <button type="button" class="chapter-tab active" role="tab" aria-selected="true" data-chapter-tab="summary">Resumo</button>
+          <button type="button" class="chapter-tab" role="tab" aria-selected="false" data-chapter-tab="indicators">Indicadores</button>
+          <button type="button" class="chapter-tab" role="tab" aria-selected="false" data-chapter-tab="trends">Tendências</button>
+        </div>
+        <div class="goals-section chapter-panel" data-chapter-scope="dashboard" data-chapter="summary">
+          <div class="goals-header">
+            <h4>Metas de Poupança</h4>
+            <button class="primary-button small" id="addGoalButton"><i class="fa-solid fa-plus"></i> Adicionar Meta</button>
+          </div>
+          <div id="goalsContainer" class="goals-container">
+            <!-- Metas serão renderizadas aqui -->
+          </div>
+        </div>
+        <div class="cards-grid chapter-panel" data-chapter-scope="dashboard" data-chapter="indicators">
+          <article class="card accent-card">
+            <div class="card-content">
+              <span>Saldo atual</span>
+              <strong id="cardBalance" role="status" aria-live="polite">R$ 0,00</strong>
+              <p class="card-note">Saldo realizado: inclui apenas lançamentos pagos.</p>
+            </div>
+          </article>
+          <article class="card accent-card">
+            <div class="card-content">
+              <span>Saldo previsto</span>
+              <strong id="cardProjectedBalance" role="status" aria-live="polite">R$ 0,00</strong>
+              <p class="card-note">Inclui contas pendentes e lançamentos agendados.</p>
+            </div>
+          </article>
+          <article class="card accent-card">
+            <div class="card-content">
+              <span>Saldo anterior <span class="tooltip"><span class="tooltip-icon" tabindex="0">i</span><span class="tooltip-text">Saldo acumulado até o final do mês anterior ao filtro ativo. Quando um mês específico é selecionado, inclui o fechamento do mês anterior.</span></span></span>
+              <strong id="cardInitialBalance">R$ 0,00</strong>
+              <p class="card-note">Saldo acumulado até o final do mês anterior ao filtro ativo.</p>
+            </div>
+          </article>
+          <article class="card">
+            <div class="card-content">
+              <span>Entradas no período <span class="tooltip"><span class="tooltip-icon" tabindex="0">i</span><span class="tooltip-text">Total de receitas registradas no período selecionado. Inclui salários, investimentos e outras fontes de renda.</span></span></span>
+              <strong id="cardIncome">R$ 0,00</strong>
+              <p class="card-note">Total de receitas registradas no período selecionado.</p>
+            </div>
+          </article>
+          <article class="card">
+            <div class="card-content">
+              <span>Saídas no período <span class="tooltip"><span class="tooltip-icon" tabindex="0">i</span><span class="tooltip-text">Total de despesas registradas no período selecionado. Inclui gastos fixos e variáveis.</span></span></span>
+              <strong id="cardExpense">R$ 0,00</strong>
+              <p class="card-note">Total de despesas registradas no período selecionado.</p>
+            </div>
+          </article>
+          <article class="card">
+            <div class="card-content">
+              <span>Maior gasto no período <span class="tooltip"><span class="tooltip-icon" tabindex="0">i</span><span class="tooltip-text">Maior valor de despesa única registrado no período. Ajuda a identificar gastos extraordinários.</span></span></span>
+              <strong id="cardTopExpense">R$ 0,00</strong>
+              <p class="card-note">Maior valor de despesa única registrado no período.</p>
+            </div>
+          </article>
+          <article class="card">
+            <div class="card-content">
+              <span>Média diária de despesas <span class="tooltip"><span class="tooltip-icon" tabindex="0">i</span><span class="tooltip-text">Média de despesas por dia com base nos dias usados pelo período selecionado. Calculado dividindo o total de despesas pelo número de dias.</span></span></span>
+              <strong id="cardDailyAverage">R$ 0,00</strong>
+              <p class="card-note">Média de despesas por dia considerando o período filtrado.</p>
+            </div>
+          </article>
+          <article class="card">
+            <div class="card-content">
+              <span>Economia (%) <span class="tooltip"><span class="tooltip-icon" tabindex="0">i</span><span class="tooltip-text">Porcentagem da receita que sobrou após descontar as despesas no período selecionado. Fórmula: ((Receitas - Despesas) / Receitas) × 100.</span></span></span>
+              <strong id="cardSavedRate">0%</strong>
+              <p class="card-note">Porcentagem da receita que sobrou após descontar as despesas.</p>
+            </div>
+          </article>
+        </div>
+
+        <section class="financial-position chapter-panel" data-chapter-scope="dashboard" data-chapter="summary" aria-labelledby="financialPositionTitle">
+          <div class="section-header">
+            <h4 id="financialPositionTitle">Posição financeira de hoje</h4>
+            <span>Disponível na conta e reserva em cofrinhos são mostrados separadamente.</span>
+          </div>
+          <div class="position-stat-grid">
+            <div><span>Disponível na conta</span><strong id="positionAccountBalance">R$ 0,00</strong></div>
+            <div><span>Conta com compromissos deste mês</span><strong id="positionProjectedBalance">R$ 0,00</strong><small>Projeção; não altera o saldo realizado</small></div>
+            <div><span>Aplicado em cofrinhos</span><strong id="positionCofferBalance">R$ 0,00</strong><small id="positionCofferComposition">Principal R$ 0,00 · rendimento R$ 0,00</small></div>
+            <div><span>Patrimônio consolidado</span><strong id="positionNetWorth">R$ 0,00</strong></div>
+          </div>
+          <details class="context-help">
+            <summary>Entenda essa diferença</summary>
+            <p>Um aporte reduz o dinheiro disponível na conta, mas transfere o mesmo valor para um cofrinho. Isso não é uma despesa de consumo; o patrimônio soma conta e cofrinhos.</p>
+          </details>
+          <dl class="position-obligations">
+            <div><dt>A receber pendente</dt><dd id="positionPendingIncome">R$ 0,00</dd></div>
+            <div><dt>Boletos pendentes</dt><dd id="positionPendingExpense">R$ 0,00</dd></div>
+            <div><dt>Entradas agendadas</dt><dd id="positionScheduledIncome">R$ 0,00</dd></div>
+            <div><dt>Saídas agendadas</dt><dd id="positionScheduledExpense">R$ 0,00</dd></div>
+          </dl>
+          <section class="dashboard-credit-position" aria-labelledby="dashboardCreditTitle">
+            <div class="section-header">
+              <h4 id="dashboardCreditTitle">Cartões e faturas</h4>
+              <button type="button" class="secondary-button small" id="openCreditCardsFromDashboard">Ver cartões</button>
+            </div>
+            <div class="dashboard-credit-stats">
+              <div><span>Faturas atuais</span><strong id="dashboardCurrentInvoices">R$ 0,00</strong><small id="dashboardNextDue">Sem vencimentos em aberto</small></div>
+              <div><span>Próximas parcelas</span><strong id="dashboardUpcomingInvoices">R$ 0,00</strong><small>Valor previsto do próximo ciclo</small></div>
+              <div><span>Limite total</span><strong id="dashboardCreditTotal">R$ 0,00</strong><small id="dashboardCreditUsed">Utilizado: R$ 0,00</small><small id="dashboardCreditAvailable">Disponível: R$ 0,00</small></div>
+            </div>
+          </section>
+        </section>
+
+        <div class="dashboard-grid chapter-panel" data-chapter-scope="dashboard" data-chapter="trends">
+          <section class="chart-card">
+            <div class="section-header">
+              <h4>Entradas vs Saídas (Últimos 6 meses)</h4>
+            </div>
+            <canvas id="chartIncomeExpense"></canvas>
+          </section>
+          <section class="chart-card small">
+            <div class="section-header">
+              <h4>Gastos por categoria</h4>
+            </div>
+            <canvas id="chartCategorySpending"></canvas>
+          </section>
+          <section class="chart-card">
+            <div class="section-header">
+              <h4>Evolução do saldo (12 meses)</h4>
+            </div>
+            <canvas id="chartBalanceTrend"></canvas>
+          </section>
+          <section class="chart-card small">
+            <div class="section-header">
+              <h4>Top 5 maiores gastos</h4>
+            </div>
+            <canvas id="chartTopExpenses"></canvas>
+          </section>
+        </div>
+      </section>
+
+      <!-- Transactions -->
+      <section class="page-panel" id="transactions">
+        <div class="panel-header">
+          <div>
+            <h3>Gerenciar lançamentos</h3>
+            <p>Adicione, edite, filtre e organize seus registros financeiros.</p>
+          </div>
+          <div class="filter-row wrap">
+            <label>
+              Buscar
+              <input type="search" id="transactionSearch" placeholder="Descrição ou categoria" />
+            </label>
+            <label>
+              Ano
+              <select id="transactionYear"></select>
+            </label>
+            <label>
+              Mês
+              <select id="transactionMonth"></select>
+            </label>
+            <label>
+              Tipo
+              <select id="transactionTypeFilter">
+                <option value="all">Todos</option>
+                <option value="income">Entrada</option>
+                <option value="expense">Saída</option>
+                <option value="transfer">Transferência</option>
+              </select>
+            </label>
+            <label>
+              Categoria
+              <select id="transactionCategoryFilter"></select>
+            </label>
+            <label>
+              Itens / página
+              <select id="transactionPageSize">
+                <option value="10">10</option>
+                <option value="25">25</option>
+                <option value="50">50</option>
+              </select>
+            </label>
+            <label class="mobile-sort-control">
+              Ordenar
+              <select id="mobileTransactionSort">
+                <option value="date">Data</option>
+                <option value="category">Categoria</option>
+                <option value="type">Tipo</option>
+                <option value="value">Valor</option>
+                <option value="status">Status</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <div class="chapter-tabs" role="tablist" aria-label="Capítulos dos lançamentos" data-chapter-group="transactions">
+          <button type="button" class="chapter-tab active" role="tab" aria-selected="true" data-chapter-tab="ledger">Movimentações</button>
+          <button type="button" class="chapter-tab" role="tab" aria-selected="false" data-chapter-tab="agenda">Agenda</button>
+        </div>
+        <div class="table-responsive chapter-panel" data-chapter-scope="transactions" data-chapter="ledger">
+          <table class="data-table" id="transactionTable">
+            <thead>
+              <tr>
+                <th data-sort="date">DATA <i class="fa-solid fa-sort"></i></th>
+                <th data-sort="category">CATEGORIA <i class="fa-solid fa-sort"></i></th>
+                <th>SUBCATEGORIA</th>
+                <th data-sort="type">TIPO <i class="fa-solid fa-sort"></i></th>
+                <th>DESCRIÇÃO</th>
+                <th data-sort="value">VALOR <i class="fa-solid fa-sort"></i></th>
+                <th>FORMA PAGAMENTO</th>
+                <th data-sort="status">STATUS <i class="fa-solid fa-sort"></i></th>
+                <th>AÇÕES</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="pagination-row chapter-panel" data-chapter-scope="transactions" data-chapter="ledger">
+          <div id="transactionPagination"></div>
+        </div>
+        <section class="report-card upcoming-panel chapter-panel" data-chapter-scope="transactions" data-chapter="agenda" aria-labelledby="upcomingTransactionsTitle">
+          <h4 id="upcomingTransactionsTitle">Pendências e próximos agendamentos</h4>
+          <p>Contas ainda não realizadas, em ordem de vencimento. Elas não alteram o saldo realizado.</p>
+          <div id="upcomingTransactionsList" class="upcoming-list" aria-live="polite"></div>
+        </section>
+      </section>
+
+      <!-- Categories -->
+      <section class="page-panel" id="categories">
+        <div class="panel-header">
+          <div>
+            <h3>Categorias e Subcategorias</h3>
+            <p>Organize categorias padrão e personalize seu fluxo financeiro.</p>
+          </div>
+          <div class="filter-row">
+            <label>
+              Buscar categoria
+              <input type="search" id="categorySearch" placeholder="Nome da categoria" />
+            </label>
+            <button class="primary-button" id="openAddCategory"><i class="fa-solid fa-plus"></i> Nova categoria</button>
+          </div>
+        </div>
+        <div class="table-responsive">
+          <table class="data-table" id="categoryTable">
+            <thead>
+              <tr>
+                <th>CATEGORIA</th>
+                <th>TIPO</th>
+                <th>SUBCATEGORIAS</th>
+                <th>ÍCONE</th>
+                <th>LIMITE MENSAL</th>
+                <th>AÇÕES</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <section class="category-budget-section" aria-labelledby="categoryBudgetTitle">
+          <div class="section-header">
+            <div>
+              <h4 id="categoryBudgetTitle">Orçamento por categoria</h4>
+              <p>Defina limites mensais e acompanhe quanto foi usado em cada categoria.</p>
+            </div>
+            <div class="filter-row category-budget-filters">
+              <label>Ano
+                <select id="categoryBudgetYear" aria-label="Ano do orçamento"></select>
+              </label>
+              <label>Mês
+                <select id="categoryBudgetMonth" aria-label="Mês do orçamento"></select>
+              </label>
+            </div>
+          </div>
+          <div class="table-responsive small">
+            <table class="data-table" id="limitTable">
+              <thead>
+                <tr>
+                  <th>Categoria</th>
+                  <th>Limite mensal</th>
+                  <th>Uso no período</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <!-- Fixed Expenses -->
+      <section class="page-panel" id="fixed">
+        <div class="panel-header">
+          <div>
+            <h3>Gastos</h3>
+            <p>Gerencie gastos fixos (indefinidos) e variáveis (com duração definida).</p>
+          </div>
+          <div class="filter-row">
+            <button class="primary-button" id="openAddFixedExpense"><i class="fa-solid fa-plus"></i> Novo gasto</button>
+            <button class="secondary-button" id="applyFixedExpenses"><i class="fa-solid fa-calendar-check"></i> Lançar gastos do mês</button>
+          </div>
+        </div>
+        <div class="panel-summary" style="display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:1rem;">
+          <div>
+            <span style="display:block; font-weight:600; margin-bottom:4px;">Total de gastos cadastrados</span>
+            <strong id="fixedTotalSummary">R$ 0,00</strong>
+          </div>
+          <div style="font-size:0.92rem; color:#6b7280;">Este valor mostra a soma de todos os gastos atualmente cadastrados na lista.</div>
+        </div>
+        <div class="section-empty-state" id="fixedEmptyState" hidden>
+          <div><strong>Nenhum gasto fixo cadastrado</strong><p>Comece pelo gasto recorrente ou pelo próximo passo da rotina mensal.</p></div>
+          <button type="button" class="secondary-button" id="fixedEmptyAddButton">Adicionar primeiro gasto</button>
+        </div>
+        <div class="table-responsive">
+          <table class="data-table" id="fixedTable">
+            <thead>
+              <tr>
+                <th>DESCRIÇÃO</th>
+                <th>CATEGORIA</th>
+                <th>VALOR</th>
+                <th>TIPO</th>
+                <th>DIA VENCIMENTO</th>
+                <th>DURAÇÃO</th>
+                <th>ATIVO</th>
+                <th>AÇÕES</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+      <section class="page-panel" id="coffers">
+        <div class="panel-header page-header">
+          <div>
+            <h3>Cofrinhos</h3>
+            <p>Simule aportes, resgates e rendimentos. Nenhuma movimentação é enviada a instituições financeiras.</p>
+          </div>
+          <div class="coffer-template-actions">
+            <button type="button" class="primary-button" id="createCofferButton"><i class="fa-solid fa-plus" aria-hidden="true"></i> Novo cofrinho</button>
+          </div>
+        </div>
+        <div class="cards-grid coffer-summary-grid">
+          <article class="card"><div class="card-content"><span>Saldo total nos cofrinhos</span><strong id="cofferTotalBalance">R$ 0,00</strong></div></article>
+          <article class="card"><div class="card-content"><span>Principal aportado</span><strong id="cofferPrincipalTotal">R$ 0,00</strong></div></article>
+          <article class="card"><div class="card-content"><span>Rendimento líquido</span><strong id="cofferYieldTotal">R$ 0,00</strong></div></article>
+        </div>
+        <div class="chapter-tabs" role="tablist" aria-label="Capítulos dos cofrinhos" data-chapter-group="coffers">
+          <button type="button" class="chapter-tab active" role="tab" aria-selected="true" data-chapter-tab="accounts">Meus cofrinhos</button>
+          <button type="button" class="chapter-tab" role="tab" aria-selected="false" data-chapter-tab="rules">Regras da simulação</button>
+        </div>
+        <section class="admin-card coffer-rules-card chapter-panel" data-chapter-scope="coffers" data-chapter="rules">
+          <h4>Parâmetros da simulação</h4>
+          <p>Valores dos cofrinhos são armazenados na moeda base (BRL). Taxas ilustrativas; esta simulação não representa oferta financeira.</p>
+          <form id="cofferSettingsForm" class="form-grid">
+            <label>CDI anual estimado (%)
+              <input type="number" id="cofferCdiAnnual" min="0" max="1000" step="0.01" required />
+            </label>
+            <label>Faixa-base (% do CDI)
+              <input type="number" id="cofferCommonBase" min="0" max="1000" step="0.01" required />
+            </label>
+            <label>IOF configurado (%)
+              <input type="number" id="cofferIofRate" min="0" max="100" step="0.01" required />
+            </label>
+            <label>Data simulada (opcional)
+              <input type="date" id="cofferSimulationDate" />
+            </label>
+            <label class="checkbox-label"><input type="checkbox" id="cofferTaxEnabled" /> Aplicar IR regressivo estimado</label>
+            <label class="checkbox-label"><input type="checkbox" id="cofferIofEnabled" /> Aplicar IOF configurado</label>
+            <label class="checkbox-label"><input type="checkbox" id="cofferMonthlyGoalRequired" /> Exigir meta mensal para bônus dos comuns</label>
+            <div class="modal-actions full-width"><button type="submit" class="primary-button">Salvar parâmetros</button></div>
+          </form>
+        </section>
+        <div id="cofferList" class="coffer-grid chapter-panel" data-chapter-scope="coffers" data-chapter="accounts" aria-live="polite"></div>
+      </section>
+      <section class="page-panel credit-cards-page" id="creditCards">
+        <div class="panel-header page-header">
+          <div>
+            <h3>Cartões de crédito</h3>
+            <p>Limites e faturas são controles locais. Compras não reduzem o saldo da conta até o pagamento da fatura.</p>
+          </div>
+          <button type="button" class="primary-button" id="createCreditCardButton"><i class="fa-solid fa-plus" aria-hidden="true"></i> Novo cartão</button>
+        </div>
+        <div class="cards-grid credit-card-summary">
+          <article class="card"><div class="card-content"><span>Limite total</span><strong id="creditTotalLimit">R$ 0,00</strong></div></article>
+          <article class="card"><div class="card-content"><span>Limite utilizado</span><strong id="creditUsedLimit">R$ 0,00</strong></div></article>
+          <article class="card"><div class="card-content"><span>Limite disponível</span><strong id="creditAvailableLimit">R$ 0,00</strong></div></article>
+          <article class="card"><div class="card-content"><span>Faturas em aberto</span><strong id="creditOpenInvoices">R$ 0,00</strong></div></article>
+        </div>
+        <div class="chapter-tabs" role="tablist" aria-label="Capítulos dos cartões" data-chapter-group="creditCards">
+          <button type="button" class="chapter-tab active" role="tab" aria-selected="true" data-chapter-tab="cards">Meus cartões</button>
+          <button type="button" class="chapter-tab" role="tab" aria-selected="false" data-chapter-tab="invoices">Faturas</button>
+        </div>
+        <div id="creditCardList" class="credit-card-grid chapter-panel" data-chapter-scope="creditCards" data-chapter="cards" aria-live="polite"></div>
+        <div class="credit-invoice-filters chapter-panel" data-chapter-scope="creditCards" data-chapter="invoices">
+          <label>Cartão
+            <select id="creditInvoiceCardFilter"><option value="">Todos os cartões</option></select>
+          </label>
+          <label>Ciclo / fatura
+            <select id="creditInvoiceMonthFilter"><option value="">Todos os ciclos</option></select>
+          </label>
+        </div>
+        <div id="creditInvoiceList" class="credit-invoice-list chapter-panel" data-chapter-scope="creditCards" data-chapter="invoices" aria-live="polite"></div>
+      </section>
+      <!-- Reports -->
+      <section class="page-panel report-page" id="reports">
+        <div class="panel-header page-header report-page-header">
+          <div>
+            <h3>Relatórios e análises</h3>
+            <p>Acompanhe resultados, entenda tendências e planeje os próximos passos.</p>
+          </div>
+          <div class="report-toolbar">
+            <label>
+              Ano
+              <select id="reportYear"></select>
+            </label>
+            <div class="report-export-actions" aria-label="Exportar relatório">
+              <button class="secondary-button" id="downloadCsvButton"><i class="fa-solid fa-file-csv" aria-hidden="true"></i> CSV</button>
+              <button class="secondary-button" id="downloadPdfButton"><i class="fa-solid fa-file-pdf" aria-hidden="true"></i> PDF</button>
+            </div>
+          </div>
+        </div>
+        <div class="report-tabs" role="tablist" aria-label="Seções dos relatórios">
+          <button class="tab-button active" id="analysis-tab-button" role="tab" aria-selected="true" aria-controls="analysis-tab" data-tab="analysis"><i class="fa-solid fa-chart-bar" aria-hidden="true"></i> Visão geral</button>
+          <button class="tab-button" id="projections-tab-button" role="tab" aria-selected="false" aria-controls="projections-tab" data-tab="projections"><i class="fa-solid fa-chart-line" aria-hidden="true"></i> Projeções</button>
+          <button class="tab-button" id="planning-tab-button" role="tab" aria-selected="false" aria-controls="planning-tab" data-tab="planning"><i class="fa-solid fa-bullseye" aria-hidden="true"></i> Planejamento</button>
+        </div>
+        <div class="reports-grid">
+          <!-- Análise Atual Tab -->
+          <div class="tab-content active" id="analysis-tab" role="tabpanel" aria-labelledby="analysis-tab-button" tabindex="0">
+            <div class="report-empty-state" id="reportsEmptyState" hidden>
+              <h3>Ainda não há lançamentos para analisar</h3>
+              <p>As análises aparecem conforme receitas e despesas forem registradas. Cofrinhos e metas podem ser configurados sem afetar o livro de lançamentos.</p>
+              <div class="empty-state-actions">
+                <button type="button" class="primary-button" id="reportsEmptyAddTransaction"><i class="fa-solid fa-plus" aria-hidden="true"></i> Registrar lançamento</button>
+                <button type="button" class="secondary-button" id="reportsEmptyLoadDemo">Explorar com dados de exemplo</button>
+              </div>
+            </div>
+            <div class="chapter-tabs" id="analysisChapterTabs" role="tablist" aria-label="Capítulos da visão geral" data-chapter-group="analysis">
+              <button type="button" class="chapter-tab active" role="tab" aria-selected="true" data-chapter-tab="summary">Resumo</button>
+              <button type="button" class="chapter-tab" role="tab" aria-selected="false" data-chapter-tab="spending">Despesas</button>
+              <button type="button" class="chapter-tab" role="tab" aria-selected="false" data-chapter-tab="charts">Gráficos</button>
+              <button type="button" class="chapter-tab" role="tab" aria-selected="false" data-chapter-tab="income">Receitas</button>
+            </div>
+            <section class="report-card report-summary wide chapter-panel" data-chapter-scope="analysis" data-chapter="summary">
+              <h4>Resumo financeiro</h4>
+              <div id="reportSummary" class="report-list"></div>
+            </section>
+            <section class="report-card chapter-panel" data-chapter-scope="analysis" data-chapter="charts">
+              <h4>Gastos por categoria</h4>
+              <canvas id="chartReportCategory"></canvas>
+            </section>
+            <section class="report-card chapter-panel" data-chapter-scope="analysis" data-chapter="charts">
+              <h4>Comparativo mês a mês</h4>
+              <canvas id="chartReportMonthly"></canvas>
+            </section>
+            <section class="report-card chapter-panel" data-chapter-scope="analysis" data-chapter="charts">
+              <h4>Gastos por forma de pagamento</h4>
+              <canvas id="chartReportPayment"></canvas>
+            </section>
+            <section class="report-card report-summary chapter-panel" data-chapter-scope="analysis" data-chapter="spending">
+              <h4>Previsão e maiores gastos</h4>
+              <div class="report-list" id="reportTopExpenses"></div>
+            </section>
+            <section class="report-card heatmap-card chapter-panel" data-chapter-scope="analysis" data-chapter="spending">
+              <h4>Dias com mais gastos</h4>
+              <div class="heatmap-grid" id="spendingHeatmap"></div>
+            </section>
+            <section class="report-card report-summary chapter-panel" data-chapter-scope="analysis" data-chapter="income">
+              <h4>Mês com mais ganhos</h4>
+              <canvas id="chartReportTopIncome"></canvas>
+              <div class="report-list" id="reportTopIncomeMonth"></div>
+            </section>
+          </div>
+
+          <!-- Projeções Tab -->
+          <div class="tab-content" id="projections-tab" role="tabpanel" aria-labelledby="projections-tab-button" tabindex="0">
+            <div class="chapter-tabs" role="tablist" aria-label="Capítulos das projeções" data-chapter-group="projections">
+              <button type="button" class="chapter-tab active" role="tab" aria-selected="true" data-chapter-tab="overview">Visão do período</button>
+              <button type="button" class="chapter-tab" role="tab" aria-selected="false" data-chapter-tab="purchase">Cabe no bolso?</button>
+              <button type="button" class="chapter-tab" role="tab" aria-selected="false" data-chapter-tab="balance">Fluxo de saldo</button>
+            </div>
+            <section class="report-card report-summary wide chapter-panel" data-chapter-scope="projections" data-chapter="overview">
+              <h4>Dashboard de projeções</h4>
+              <div id="projectionDashboard" class="projection-kpi-grid">
+                <div class="metric-card metric-card--positive">
+                  <div class="metric-label">Capacidade de poupança</div>
+                  <div id="savingsCapacity" class="metric-value">R$ 0,00</div>
+                </div>
+                <div class="metric-card metric-card--accent">
+                  <div class="metric-label">Projeção em 6 meses</div>
+                  <div id="sixMonthProjection" class="metric-value">R$ 0,00</div>
+                </div>
+                <div class="metric-card metric-card--warning">
+                  <div class="metric-label">Limite sugerido para parcelas</div>
+                  <div id="safeInstallmentLimit" class="metric-value">R$ 0,00</div>
+                </div>
+              </div>
+            </section>
+            <section class="report-card report-summary chapter-panel" data-chapter-scope="projections" data-chapter="overview">
+              <h4>Projeções de ganhos e gastos</h4>
+              <div id="projectionSummary" class="report-list"></div>
+              <div id="projectionList" class="report-list"></div>
+            </section>
+            <section class="report-card report-summary wide chapter-panel" data-chapter-scope="projections" data-chapter="purchase">
+              <h4>Cabe no bolso?</h4>
+              <div class="projection-form">
+                <label>
+                  Valor da compra
+                  <input type="number" id="purchaseValue" step="0.01" min="0" placeholder="R$ 0,00" />
+                </label>
+                <label>
+                  Parcelas
+                  <input type="number" id="purchaseInstallments" min="1" step="1" value="1" />
+                </label>
+                <label>
+                  Receita adicional estimada (opcional)
+                  <input type="number" id="purchaseMonthlyIncome" step="0.01" min="0" placeholder="Não incluída no saldo realizado" />
+                </label>
+                <label>
+                  Despesa variável adicional (opcional)
+                  <input type="number" id="purchaseMonthlyExpense" step="0.01" min="0" placeholder="Além dos boletos e fixos listados" />
+                </label>
+                <button class="primary-button" id="calculatePurchaseProjection">Calcular compra</button>
+              </div>
+              <div id="purchaseProjectionResult" class="report-list projection-result"></div>
+              <div class="report-insight-grid">
+                <div>
+                  <h5>Impacto no orçamento mensal</h5>
+                  <canvas id="chartPurchaseProjection"></canvas>
+                </div>
+                <div id="purchaseInsights" class="report-insight">
+                  <h5>Insights da simulação</h5>
+                  <div id="purchaseInsightsContent"></div>
+                </div>
+              </div>
+            </section>
+            <section class="report-card report-summary wide chapter-panel" data-chapter-scope="projections" data-chapter="balance">
+              <h4>Projeção de saldo em meses</h4>
+              <div class="projection-form">
+                <label>
+                  Saldo atual
+                  <input type="number" id="balanceStartValue" step="0.01" min="0" placeholder="Use saldo atual" />
+                </label>
+                <label>
+                  Ganho mensal
+                  <input type="number" id="balanceMonthlyIncome" step="0.01" min="0" placeholder="Use média automática" />
+                </label>
+                <label>
+                  Gasto mensal
+                  <input type="number" id="balanceMonthlyExpense" step="0.01" min="0" placeholder="Use média automática" />
+                </label>
+                <label>
+                  Período (meses)
+                  <input type="number" id="balanceProjectionMonths" min="1" step="1" value="6" />
+                </label>
+                <button class="primary-button" id="calculateBalanceProjection">Calcular projeção</button>
+              </div>
+              <div id="balanceProjectionResult" class="report-list projection-result"></div>
+              <div class="report-insight-grid">
+                <div>
+                  <h5>Evolução do saldo</h5>
+                  <canvas id="chartBalanceProjection"></canvas>
+                </div>
+                <div id="balanceInsights" class="report-insight">
+                  <h5>Análise da projeção</h5>
+                  <div id="balanceInsightsContent"></div>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <!-- Planejamento Tab -->
+          <div class="tab-content" id="planning-tab" role="tabpanel" aria-labelledby="planning-tab-button" tabindex="0">
+            <div class="chapter-tabs" role="tablist" aria-label="Capítulos do planejamento" data-chapter-group="planning">
+              <button type="button" class="chapter-tab active" role="tab" aria-selected="true" data-chapter-tab="future">Longo prazo</button>
+              <button type="button" class="chapter-tab" role="tab" aria-selected="false" data-chapter-tab="goals">Metas</button>
+              <button type="button" class="chapter-tab" role="tab" aria-selected="false" data-chapter-tab="risk">Risco</button>
+              <button type="button" class="chapter-tab" role="tab" aria-selected="false" data-chapter-tab="scenarios">Cenários</button>
+            </div>
+            <section class="report-card report-summary wide long-term-planner chapter-panel" data-chapter-scope="planning" data-chapter="future">
+              <h4>Futuro de longo prazo</h4>
+              <p>Simulação independente do livro de lançamentos. O saldo inicial pode partir dos cofrinhos atuais; os resultados são estimativas nominais e corrigidas pela inflação, antes de impostos.</p>
+              <div class="projection-form">
+                <label>Saldo aplicado inicial (vazio = cofrinhos atuais)
+                  <input type="number" id="futureStartingBalance" min="0" step="0.01" placeholder="Usar cofrinhos atuais" />
+                </label>
+                <label>Aporte mensal
+                  <input type="number" id="futureMonthlyContribution" min="0" step="0.01" placeholder="Usar meta mensal" />
+                </label>
+                <label>CDI anual estimado (%)
+                  <input type="number" id="futureCdiAnnual" min="0" max="1000" step="0.01" />
+                </label>
+                <label>Cenário de rendimento
+                  <select id="futureScenario">
+                    <option value="0.75">Conservador · 75% do CDI</option>
+                    <option value="1" selected>Moderado · 100% do CDI</option>
+                    <option value="1.15">Otimista · 115% do CDI</option>
+                  </select>
+                </label>
+                <label>Inflação anual estimada (%)
+                  <input type="number" id="futureInflation" min="0" max="100" step="0.01" />
+                </label>
+                <label>Horizonte
+                  <select id="futureYears">
+                    <option value="1">1 ano</option>
+                    <option value="3">3 anos</option>
+                    <option value="5">5 anos</option>
+                    <option value="10" selected>10 anos</option>
+                    <option value="20">20 anos</option>
+                  </select>
+                </label>
+                <button type="button" class="primary-button" id="calculateLongTermProjection">Simular horizonte</button>
+              </div>
+              <div id="longTermProjectionResult" class="long-term-result" aria-live="polite"></div>
+              <div class="long-term-chart"><canvas id="chartLongTermProjection" aria-label="Projeção nominal e real por ano"></canvas></div>
+            </section>
+            <section class="report-card report-summary wide chapter-panel" data-chapter-scope="planning" data-chapter="goals">
+              <h4>Metas de poupança</h4>
+              <div class="goal-form">
+                <label>
+                  Meta de poupança mensal
+                  <input type="number" id="monthlySavingsGoal" step="0.01" min="0" placeholder="R$ 0,00" />
+                </label>
+                <label>
+                  Prazo (meses)
+                  <input type="number" id="goalDeadline" min="1" step="1" value="12" />
+                </label>
+                <button class="primary-button" id="setSavingsGoal">Definir meta</button>
+              </div>
+              <div id="savingsGoalProgress" class="report-list"></div>
+              <canvas id="chartSavingsGoal"></canvas>
+              <div id="trendAnalysisDetails"></div>
+            </section>
+            <section class="report-card report-summary wide chapter-panel" data-chapter-scope="planning" data-chapter="risk">
+              <h4>⚠️ Cenários de risco</h4>
+              <div class="risk-scenarios">
+                <div class="scenario-card scenario-card--danger">
+                  <h5>Sem renda por 3 meses</h5>
+                  <div id="emergencyFund3Months" class="metric-value">R$ 0,00</div>
+                  <div class="metric-label">Fundo necessário</div>
+                </div>
+                <div class="scenario-card scenario-card--warning">
+                  <h5>Aumento de 20% nos gastos</h5>
+                  <div id="expenseIncrease20Percent" class="metric-value">R$ 0,00</div>
+                  <div class="metric-label">Novo saldo mensal</div>
+                </div>
+                <div class="scenario-card scenario-card--positive">
+                  <h5>Redução de 15% na renda</h5>
+                  <div id="incomeReduction15Percent" class="metric-value">R$ 0,00</div>
+                  <div class="metric-label">Novo saldo mensal</div>
+                </div>
+              </div>
+              <div id="riskAnalysisDetails"></div>
+            </section>
+            <section class="report-card report-summary wide chapter-panel" data-chapter-scope="planning" data-chapter="scenarios">
+              <h4>📊 Cenários salvos</h4>
+              <div class="scenario-form">
+                <label>
+                  Nome do cenário
+                  <input type="text" id="scenarioName" placeholder="Ex: Compra do carro" />
+                </label>
+                <label>
+                  Descrição
+                  <textarea id="scenarioDescription" rows="2" placeholder="Descrição do cenário"></textarea>
+                </label>
+                <button class="primary-button" id="saveCurrentScenario">Salvar cenário atual</button>
+              </div>
+              <div id="savedScenarios" class="report-list"></div>
+            </section>
+          </div>
+        </div>
+      </section>
+
+      <!-- Página de Ajuda/Dúvidas -->
+      <section class="page-panel" id="help">
+        <div class="panel-header">
+          <div>
+            <h3>Tenho Dúvida</h3>
+            <p>Guia rápido dos módulos, regras financeiras e cuidados com seus dados</p>
+          </div>
+        </div>
+
+        <div class="help-display-mode" role="group" aria-label="Nível de detalhes da interface">
+          <span>Visualização</span>
+          <button type="button" data-interface-mode="essential" aria-pressed="true">Essencial</button>
+          <button type="button" data-interface-mode="complete" aria-pressed="false">Completo</button>
+          <small>Você pode mudar esta opção a qualquer momento.</small>
+        </div>
+        <div class="help-content" id="helpContent">
+          <!-- Introdução -->
+          <div class="help-section">
+            <h4>🎯 O que é o LuminaFin?</h4>
+            <p>O <strong>LuminaFin</strong> é um aplicativo web completo para controle financeiro pessoal. Ele ajuda você a:</p>
+            <ul>
+              <li>📊 <strong>Acompanhar</strong> todas as suas receitas e despesas</li>
+              <li>📈 <strong>Analisar</strong> seus gastos por categoria</li>
+              <li>🔮 <strong>Projetar</strong> seu saldo futuro</li>
+              <li>🎯 <strong>Definir metas</strong> de poupança</li>
+              <li>⚠️ <strong>Receber alertas</strong> inteligentes sobre seu orçamento</li>
+              <li>💾 <strong>Salvar cenários</strong> diferentes para simular situações</li>
+            </ul>
+          </div>
+
+          <!-- Navegação -->
+          <div class="help-section">
+            <h4>🧭 Como Navegar no App</h4>
+            <p>Use o menu lateral esquerdo para acessar diferentes áreas:</p>
+            <div class="help-nav-grid">
+              <div class="nav-item">
+                <i class="fa-solid fa-house"></i>
+                <strong>Dashboard</strong>
+                <p>Visão geral com cards de saldo, receitas, despesas e gráficos principais</p>
+              </div>
+              <div class="nav-item">
+                <i class="fa-solid fa-file-invoice-dollar"></i>
+                <strong>Lançamentos</strong>
+                <p>Cadastre receitas e despesas, edite ou exclua registros existentes</p>
+              </div>
+              <div class="nav-item">
+                <i class="fa-solid fa-folder-open"></i>
+                <strong>Categorias</strong>
+                <p>Organize seus gastos em categorias personalizadas</p>
+              </div>
+              <div class="nav-item">
+                <i class="fa-solid fa-repeat"></i>
+                <strong>Gastos Fixos</strong>
+                <p>Configure despesas que se repetem mensalmente</p>
+              </div>
+              <div class="nav-item">
+                <i class="fa-solid fa-piggy-bank"></i>
+                <strong>Cofrinhos</strong>
+                <p>Acompanhe principal, rendimento e operações vinculadas aos lançamentos</p>
+              </div>
+              <div class="nav-item">
+                <i class="fa-solid fa-chart-line"></i>
+                <strong>Relatórios</strong>
+                <p>Análises detalhadas com gráficos e projeções</p>
+              </div>
+              <div class="nav-item">
+                <i class="fa-solid fa-question-circle"></i>
+                <strong>Tenho Dúvida</strong>
+                <p>Este guia completo que você está lendo agora</p>
+              </div>
+              <div class="nav-item">
+                <i class="fa-solid fa-gear"></i>
+                <strong>Administrativo</strong>
+                <p>Configurações avançadas, backup e dados brutos</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Dashboard -->
+          <div class="help-section">
+            <h4>📊 Dashboard - Sua Visão Geral</h4>
+            <p>O Dashboard é a primeira tela que você vê. Ele mostra:</p>
+            <h5>📈 Cards Principais:</h5>
+            <ul>
+              <li><strong>Saldo Atual:</strong> Dinheiro que você tem disponível</li>
+              <li><strong>Saldo Inicial:</strong> saldo da conta na data informada; não é uma receita</li>
+              <li><strong>Receitas do Mês:</strong> Total de dinheiro que entrou</li>
+              <li><strong>Despesas do Mês:</strong> Total de dinheiro que saiu</li>
+              <li><strong>Saldo Líquido:</strong> Receitas menos despesas</li>
+            </ul>
+
+            <h5>📊 Gráficos:</h5>
+            <ul>
+              <li><strong>Receitas vs Despesas:</strong> Comparação mensal</li>
+              <li><strong>Gastos por Categoria:</strong> Onde seu dinheiro vai</li>
+              <li><strong>Tendência de Saldo:</strong> Como seu dinheiro evolui</li>
+            </ul>
+
+            <h5>🎛️ Filtros:</h5>
+            <p>Use os filtros de <strong>Ano</strong> e <strong>Mês</strong> para ver dados de períodos específicos.</p>
+          </div>
+
+          <!-- Lançamentos -->
+          <div class="help-section">
+            <h4>💰 Lançamentos - Registrando Movimentações</h4>
+            <p>Aqui você registra todas as entradas e saídas de dinheiro.</p>
+
+            <h5>➕ Como Adicionar um Lançamento:</h5>
+            <ol>
+              <li>Clique em <strong>"Novo lançamento"</strong></li>
+              <li>Escolha <strong>Tipo:</strong> Receita (dinheiro entrando) ou Despesa (dinheiro saindo)</li>
+              <li>Selecione a <strong>Data</strong> da movimentação</li>
+              <li>Escolha a <strong>Categoria</strong> apropriada</li>
+              <li>Digite o <strong>Valor</strong> (use ponto para centavos)</li>
+              <li>Adicione uma <strong>Descrição</strong> clara</li>
+              <li>Selecione o <strong>Método de Pagamento</strong></li>
+              <li>Marque o <strong>Status:</strong> Pago, Pendente ou Agendado</li>
+              <li>Clique em <strong>Salvar</strong></li>
+            </ol>
+
+            <h5>📝 Campos Importantes:</h5>
+            <ul>
+              <li><strong>Subcategoria:</strong> Detalhe dentro da categoria (ex: "Supermercado" dentro de "Alimentação")</li>
+              <li><strong>Status:</strong> Pago entra no realizado; Pendente representa conta a pagar/receber; Agendado entra apenas em projeções</li>
+            </ul>
+
+            <h5>🔍 Busca e Filtros:</h5>
+            <p>Use a barra de busca para encontrar lançamentos específicos, ou filtre por ano, mês, tipo ou categoria.</p>
+          </div>
+
+          <!-- Categorias -->
+          <div class="help-section">
+            <h4>📁 Categorias - Organizando seus Gastos</h4>
+            <p>As categorias ajudam a classificar seus gastos para melhor análise.</p>
+
+            <h5>🎨 Categorias Padrão:</h5>
+            <p>O app já vem com categorias básicas como Alimentação, Transporte e Lazer. Elas são protegidas contra edição e exclusão; crie uma categoria personalizada para regras próprias.</p>
+
+            <h5>➕ Criando Categorias Personalizadas:</h5>
+            <ol>
+              <li>Clique em <strong>"Nova categoria"</strong></li>
+              <li>Dê um <strong>Nome</strong> claro e descritivo</li>
+              <li>Escolha o <strong>Tipo:</strong> Receita ou Despesa</li>
+              <li>Adicione um <strong>Ícone</strong> (use emojis)</li>
+              <li>Crie <strong>Subcategorias</strong> se necessário</li>
+              <li>Defina um <strong>Limite</strong> mensal (opcional)</li>
+            </ol>
+
+            <h5>⚠️ Limites de Categoria:</h5>
+            <p>Configure limites para controlar gastos. O app avisa quando você se aproxima do limite!</p>
+          </div>
+
+          <!-- Gastos Fixos -->
+          <div class="help-section">
+            <h4>🔄 Gastos Fixos - Despesas que se Repetem</h4>
+            <p>Para contas que pagamos todo mês, como aluguel, luz, internet, etc.</p>
+
+            <h5>➕ Como Configurar:</h5>
+            <ol>
+              <li>Clique em <strong>"Novo gasto"</strong></li>
+              <li>Digite a <strong>Descrição</strong> (ex: "Aluguel")</li>
+              <li>Selecione a <strong>Categoria</strong></li>
+              <li>Defina o <strong>Valor</strong> mensal</li>
+              <li>Escolha o <strong>Dia</strong> do mês para lançamento</li>
+              <li>Selecione o <strong>Tipo:</strong> Fixo ou Variável</li>
+              <li>Para gastos variáveis, defina a <strong>Duração</strong> em meses</li>
+            </ol>
+
+            <h5>🔄 Tipos de Gastos Fixos:</h5>
+            <ul>
+              <li><strong>Fixo:</strong> Valor igual todo mês (ex: aluguel)</li>
+              <li><strong>Variável:</strong> Valor que muda, por tempo limitado (ex: curso de 6 meses)</li>
+            </ul>
+
+            <h5>🤖 Aplicação Automática:</h5>
+            <p>Use o botão <strong>"Aplicar Gastos Fixos"</strong> para lançar automaticamente as contas do mês atual.</p>
+          </div>
+
+          <div class="help-section">
+            <h4>🐷 Cofrinhos - Saldos e Rendimentos Simulados</h4>
+            <p>Os cofrinhos mantêm principal e rendimento separados. CDI, limites e datas promocionais podem ser ajustados em cada cadastro.</p>
+            <ul>
+              <li>Aportes e resgates são lançamentos vinculados que afetam o saldo da conta.</li>
+              <li>Somente operações pagas alteram saldos; pendências e agendamentos ficam fora do realizado.</li>
+              <li>O rendimento é uma simulação local em dias úteis de segunda a sexta, sem calendário de feriados, e não é oferta bancária.</li>
+            </ul>
+          </div>
+
+          <!-- Relatórios -->
+          <div class="help-section">
+            <h4>📊 Relatórios - Análises Detalhadas</h4>
+            <p>A área de relatórios tem várias abas com análises específicas.</p>
+
+            <h5>📈 Abas Disponíveis:</h5>
+            <div class="help-tabs">
+              <div class="tab-info">
+                <h6>📊 Visão Geral</h6>
+                <p>Gráficos de categoria, comparação mensal, distribuição de pagamentos</p>
+              </div>
+              <div class="tab-info">
+                <h6>🎯 Cenários</h6>
+                <p>Salve e carregue diferentes situações financeiras para simular</p>
+              </div>
+              <div class="tab-info">
+                <h6>💾 Metas de Poupança</h6>
+                <p>Defina e acompanhe suas metas de economia</p>
+              </div>
+              <div class="tab-info">
+                <h6>⚠️ Análise de Risco</h6>
+                <p>Veja cenários de stress financeiro e recomendações</p>
+              </div>
+              <div class="tab-info">
+                <h6>📈 Tendências</h6>
+                <p>Compare dados históricos com projeções futuras</p>
+              </div>
+            </div>
+
+            <h5>🎛️ Cenários - O Que São?</h5>
+            <p>Cenários permitem salvar "fotografias" completas do seu orçamento. Útil para:</p>
+            <ul>
+              <li>💡 <strong>Simular mudanças:</strong> "E se eu cortar delivery?"</li>
+              <li>📅 <strong>Planejamento:</strong> Cenários para diferentes meses</li>
+              <li>🔄 <strong>Comparação:</strong> Antes e depois de mudanças</li>
+            </ul>
+          </div>
+
+          <!-- Projeções -->
+          <div class="help-section">
+            <h4>🔮 Projeções - Olhando para o Futuro</h4>
+            <p>O LuminaFin calcula automaticamente projeções baseadas nos seus dados.</p>
+
+            <h5>💰 Projeção de Saldo:</h5>
+            <p>Mostra quanto dinheiro você terá nos próximos meses baseado no padrão atual.</p>
+
+            <h5>🛒 Projeção de Compras:</h5>
+            <p>Calcule se você pode comprar algo parcelado sem comprometer seu orçamento.</p>
+
+            <h5>🎯 Metas de Poupança:</h5>
+            <ol>
+              <li>Defina quanto quer poupar por mês</li>
+              <li>Escolha em quantos meses quer atingir a meta</li>
+              <li>Acompanhe o progresso com gráfico visual</li>
+            </ol>
+          </div>
+
+          <!-- Alertas -->
+          <div class="help-section">
+            <h4>🚨 Alertas Inteligentes</h4>
+            <p>O app monitora automaticamente sua situação financeira e avisa sobre:</p>
+
+            <h5>⚠️ Tipos de Alertas:</h5>
+            <ul>
+              <li><strong>Limite de Categoria:</strong> Quando se aproxima do limite mensal</li>
+              <li><strong>Projeção Negativa:</strong> Se seu saldo ficará negativo</li>
+              <li><strong>Saldo Baixo:</strong> Quando tem menos de 50% das despesas médias</li>
+              <li><strong>Gasto Excessivo:</strong> Comparado com meses anteriores</li>
+            </ul>
+
+            <h5>🔔 Como Funcionam:</h5>
+            <p>Os alertas aparecem automaticamente no canto superior direito da tela.</p>
+          </div>
+
+          <!-- Administrativo -->
+          <div class="help-section">
+            <h4>⚙️ Administrativo - Configurações Avançadas</h4>
+            <p>Área para usuários avançados e manutenção.</p>
+
+            <h5>💾 Backup:</h5>
+            <p>Exporte todos os seus dados para um arquivo JSON seguro.</p>
+
+            <h5>📱 Instalação:</h5>
+            <p>Instale o app como aplicativo nativo no seu dispositivo.</p>
+
+            <h5>🎨 Tema:</h5>
+            <p>Personalize cores e alterne entre tema claro e escuro.</p>
+
+            <h5>🗃️ Dados Brutos:</h5>
+            <p>Veja e edite seus dados em formato JSON (apenas para experts).</p>
+          </div>
+
+          <!-- Dicas Gerais -->
+          <div class="help-section">
+            <h4>💡 Dicas para Melhor Uso</h4>
+            <div class="tips-grid">
+              <div class="tip">
+                <h6>📅 Lançamentos Diários</h6>
+                <p>Registre seus gastos no mesmo dia que ocorrem para não esquecer.</p>
+              </div>
+              <div class="tip">
+                <h6>🏷️ Categorias Detalhadas</h6>
+                <p>Quanto mais específicas suas categorias, melhor sua análise.</p>
+              </div>
+              <div class="tip">
+                <h6>🎯 Metas Realistas</h6>
+                <p>Defina metas de poupança que você realmente consegue alcançar.</p>
+              </div>
+              <div class="tip">
+                <h6>📊 Relatórios Semanais</h6>
+                <p>Verifique seus relatórios semanalmente para manter o controle.</p>
+              </div>
+              <div class="tip">
+                <h6>💾 Backup Regular</h6>
+                <p>Faça backup dos seus dados pelo menos mensalmente.</p>
+              </div>
+              <div class="tip">
+                <h6>🔍 Busca Inteligente</h6>
+                <p>Use Ctrl+K para buscar qualquer coisa no app rapidamente.</p>
+              </div>
+              <div class="tip">
+                <h6>⌨️ Atalhos no computador</h6>
+                <p>Pressione N para novo lançamento ou B para abrir “Cabe no bolso?”. Escape fecha modais. Os atalhos de ação ficam pausados enquanto você digita.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Seção de Comentários -->
+          <div class="help-section">
+            <h4>💬 Comentários e Dúvidas Futuras</h4>
+            <p>Esta seção é para adicionar comentários sobre dúvidas que surgirem no futuro.</p>
+            <div id="helpComments" class="comments-section">
+              <!-- Comentários serão adicionados aqui via JavaScript -->
+              <div class="comment-placeholder">
+                <p>📝 <strong>Comentários serão adicionados aqui conforme surgirem dúvidas.</strong></p>
+                <p>Para adicionar um comentário, edite o código JavaScript na função <code>renderHelpPage()</code>.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Suporte -->
+          <div class="help-section">
+            <h4>🆘 Precisa de Ajuda?</h4>
+            <p>Se mesmo assim ficou com dúvidas:</p>
+            <ul>
+              <li>📖 <strong>Releia este guia</strong> - todas as informações estão aqui</li>
+              <li>🔍 <strong>Use a busca</strong> (Ctrl+K) para encontrar informações específicas</li>
+              <li>💾 <strong>Faça backup</strong> antes de fazer mudanças drásticas</li>
+              <li>📱 <strong>Teste primeiro</strong> com dados de exemplo antes de usar dados reais</li>
+            </ul>
+
+            <div class="help-footer">
+              <p><strong>LuminaFin <span id="appVersionHelp">v2.0.0 (local)</span></strong> - Seu controle financeiro completo e inteligente! 🚀</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Admin -->
+      <section class="page-panel settings-page" id="admin">
+        <div class="panel-header page-header">
+          <div>
+            <h3>Configurações</h3>
+            <p>Preferências, dados e aparência do seu espaço financeiro.</p>
+          </div>
+        </div>
+        <div class="chapter-tabs" role="tablist" aria-label="Capítulos das configurações" data-chapter-group="settings">
+          <button type="button" class="chapter-tab active" role="tab" aria-selected="true" data-chapter-tab="preferences">Preferências</button>
+          <button type="button" class="chapter-tab" role="tab" aria-selected="false" data-chapter-tab="data">Dados e segurança</button>
+          <button type="button" class="chapter-tab" role="tab" aria-selected="false" data-chapter-tab="critical">Ações críticas</button>
+        </div>
+        <div class="settings-content">
+          <section class="settings-section chapter-panel" data-chapter-scope="settings" data-chapter="preferences" aria-labelledby="settings-preferences-title">
+            <div class="settings-section-header">
+              <div>
+                <h4 id="settings-preferences-title">Preferências</h4>
+                <p>Ajuste como o LuminaFin apresenta seus dados e avisos.</p>
+              </div>
+            </div>
+            <div class="admin-grid settings-grid">
+          <section class="admin-card">
+            <h4>Moeda de exibição</h4>
+            <div class="theme-form">
+              <label>
+                Moeda
+                <select id="currencySelect">
+                  <option value="BRL">🇧🇷 Real (R$)</option>
+                  <option value="USD">🇺🇸 Dólar ($)</option>
+                  <option value="EUR">🇪🇺 Euro (€)</option>
+                  <option value="GBP">🇬🇧 Libra (£)</option>
+                  <option value="JPY">🇯🇵 Iene (¥)</option>
+                  <option value="CAD">🇨🇦 Dólar Canadense (C$)</option>
+                </select>
+              </label>
+              <p class="field-help">Os valores são armazenados em BRL. Para exibir outra moeda, cadastre uma taxa datada; a conversão não altera valores históricos.</p>
+              <div class="form-grid">
+                <label>Moeda de referência
+                  <select id="fxRateCurrency">
+                    <option value="USD">USD</option>
+                    <option value="EUR">EUR</option>
+                    <option value="GBP">GBP</option>
+                    <option value="JPY">JPY</option>
+                    <option value="CAD">CAD</option>
+                  </select>
+                </label>
+                <label>BRL por 1 unidade
+                  <input type="number" id="fxRateValue" min="0.000001" step="0.000001" required />
+                </label>
+                <label>Válida desde
+                  <input type="date" id="fxRateDate" required />
+                </label>
+                <button type="button" class="secondary-button" id="addFxRateButton">Registrar taxa</button>
+              </div>
+              <div id="fxRatesList" class="fx-rates-list" aria-live="polite"></div>
+            </div>
+          </section>
+          <section class="admin-card">
+            <h4>Projeções financeiras</h4>
+            <label>Inflação anual estimada (%)
+              <input type="number" id="annualInflationRate" min="0" max="100" step="0.01" value="0" />
+            </label>
+            <button type="button" class="secondary-button" id="saveProjectionSettings">Salvar parâmetro</button>
+            <p class="field-help">Usada apenas para estimar valores futuros; não altera lançamentos existentes.</p>
+          </section>
+
+          <section class="admin-card">
+            <h4>🔔 Notificações</h4>
+            <div class="theme-form">
+              <label>
+                <input type="checkbox" id="notificationsToggle" />
+                Ativar notificações de limite
+              </label>
+              <label>
+                Avisar quando limite atingir
+                <input type="number" id="notificationThreshold" min="50" max="100" value="80" />%
+              </label>
+              <button class="secondary-button" id="enablePushButton">
+                <i class="fa-solid fa-bell"></i> Ativar notificações do navegador
+              </button>
+              <p class="field-help">Receba avisos neste navegador ao se aproximar do limite.</p>
+            </div>
+          </section>
+          <section class="admin-card">
+            <h4>Aparência</h4>
+            <div class="theme-form">
+              <div class="appearance-presets" role="group" aria-label="Presets de aparência">
+                <button type="button" class="secondary-button small" data-appearance-preset="default">Restaurar padrão do tema</button>
+                <button type="button" class="secondary-button small" data-appearance-preset="ocean">Oceano</button>
+                <button type="button" class="secondary-button small" data-appearance-preset="forest">Floresta</button>
+              </div>
+              <label>
+                Fundo
+                <input type="color" id="themeBg" value="#0f172a" />
+              </label>
+              <label>
+                Superfície
+                <input type="color" id="themeHeader" value="#111827" />
+              </label>
+              <label>
+                Cards e painéis
+                <input type="color" id="themeCard" value="#1f2937" />
+              </label>
+              <label>
+                Destaque
+                <input type="color" id="themeAccent" value="#38bdf8" />
+              </label>
+              <label>
+                Texto
+                <input type="color" id="themeText" value="#edf3fa" />
+              </label>
+              <label>
+                Bordas
+                <input type="color" id="themeBorder" value="#9db1c8" />
+              </label>
+              <label>
+                Espaçamento
+                <select id="appearanceDensity">
+                  <option value="comfortable">Confortável</option>
+                  <option value="compact">Compacto</option>
+                </select>
+              </label>
+              <label>
+                Arredondamento dos cards
+                <input type="range" id="appearanceRadius" min="0.8" max="1.3" step="0.1" value="1" />
+                <output id="appearanceRadiusValue" for="appearanceRadius">Padrão</output>
+              </label>
+              <label>
+                Escala de texto
+                <input type="range" id="appearanceFontScale" min="0.9" max="1.1" step="0.05" value="1" />
+                <output id="appearanceFontScaleValue" for="appearanceFontScale">100%</output>
+              </label>
+            </div>
+          </section>
+            </div>
+          </section>
+
+          <section class="settings-section chapter-panel" data-chapter-scope="settings" data-chapter="data" aria-labelledby="settings-data-title">
+            <div class="settings-section-header">
+              <div>
+                <h4 id="settings-data-title">Dados e segurança</h4>
+                <p>Faça cópias, restaure informações ou gerencie itens removidos.</p>
+              </div>
+            </div>
+            <div class="admin-grid settings-grid">
+          <section class="admin-card">
+            <h4>Backup e restauração</h4>
+            <p class="settings-card-description">Exporte seus dados ou importe um arquivo de backup.</p>
+            <div class="raw-data-panel backup-actions">
+              <button class="secondary-button" id="downloadSettingsBackupButton"><i class="fa-solid fa-download" aria-hidden="true"></i> Baixar backup</button>
+              <input type="file" id="backupImportInput" accept="application/json" class="hidden" />
+              <button class="secondary-button" id="importBackupButton"><i class="fa-solid fa-upload" aria-hidden="true"></i> Importar backup</button>
+            </div>
+            <fieldset class="backup-section-picker">
+              <legend>Dados para exportar ou restaurar</legend>
+              <p>Todos vêm selecionados. Ao restaurar, somente as seções marcadas serão substituídas; dependências necessárias podem ser incluídas para manter os vínculos válidos.</p>
+              <div class="backup-section-actions">
+                <button type="button" class="secondary-button small" id="selectAllBackupSections">Selecionar tudo</button>
+                <button type="button" class="secondary-button small" id="clearBackupSections">Limpar seleção</button>
+              </div>
+              <div class="backup-section-options">
+                <label><input type="checkbox" data-backup-section="transactions" checked /> Lançamentos e saldos iniciais</label>
+                <label><input type="checkbox" data-backup-section="creditCards" checked /> Cartões e faturas</label>
+                <label><input type="checkbox" data-backup-section="coffers" checked /> Cofrinhos e histórico</label>
+                <label><input type="checkbox" data-backup-section="fixedExpenses" checked /> Gastos fixos</label>
+                <label><input type="checkbox" data-backup-section="categories" checked /> Categorias</label>
+                <label><input type="checkbox" data-backup-section="planning" checked /> Metas e cenários</label>
+                <label><input type="checkbox" data-backup-section="settings" checked /> Configurações e preferências</label>
+              </div>
+            </fieldset>
+            <div class="backup-status" id="backupStatus" aria-live="polite"></div>
+          </section>
+          <section class="admin-card wide">
+            <h4>Sincronização entre dispositivos</h4>
+            <p class="settings-card-description">Transfira dados diretamente entre navegadores ou use um pacote local. Não há conta, nuvem ou banco de dados do LuminaFin.</p>
+            <button type="button" class="primary-button" id="openDeviceSyncSettingsButton"><i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> Abrir sincronização</button>
+          </section>
+          <section class="admin-card">
+            <h4>Lixeira</h4>
+            <div class="theme-form">
+              <p id="trashStatusText" class="trash-status">Lixeira vazia</p>
+              <div id="trashItemsList" class="trash-items-list" aria-live="polite"></div>
+              <button class="secondary-button" id="restoreTrashButton"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Restaurar último item</button>
+              <button class="danger-button" id="emptyTrashButton"><i class="fa-solid fa-trash-can" aria-hidden="true"></i> Esvaziar lixeira</button>
+              <p class="field-help">Itens removidos podem ser recuperados por até 30 dias.</p>
+            </div>
+          </section>
+          <section class="admin-card wide">
+            <h4>Editor avançado de dados</h4>
+            <p class="settings-card-description">Edite o estado em JSON. Uma cópia de segurança é criada antes de aplicar alterações.</p>
+            <div class="raw-data-panel">
+              <label for="rawDataEditor">Dados da aplicação (JSON)</label>
+              <textarea id="rawDataEditor" rows="10" spellcheck="false"></textarea>
+              <div class="raw-actions">
+                <button class="secondary-button" id="refreshRawButton"><i class="fa-solid fa-arrow-rotate-right" aria-hidden="true"></i> Recarregar dados</button>
+                <button class="primary-button" id="applyRawButton"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Validar e aplicar</button>
+              </div>
+            </div>
+          </section>
+            </div>
+          </section>
+
+          <section class="settings-danger-zone chapter-panel" data-chapter-scope="settings" data-chapter="critical" aria-labelledby="settings-danger-title">
+            <div>
+              <h4 id="settings-danger-title">Ações críticas</h4>
+              <p>Estas ações pedem confirmação e salvam um backup antes de alterar seus dados.</p>
+            </div>
+            <div class="settings-danger-actions">
+              <button class="secondary-button" id="clearCategoriesButton"><i class="fa-solid fa-folder-minus" aria-hidden="true"></i> Limpar categorias pessoais</button>
+              <button class="secondary-button" id="clearFixedExpensesButton"><i class="fa-solid fa-repeat" aria-hidden="true"></i> Redefinir gastos fixos</button>
+              <button class="warning-button" id="clearTransactionsButton"><i class="fa-solid fa-times" aria-hidden="true"></i> Excluir lançamentos</button>
+              <button class="danger-button" id="clearDataButton"><i class="fa-solid fa-trash" aria-hidden="true"></i> Apagar todos os dados</button>
+            </div>
+          </section>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Footer -->
+  <footer class="app-footer">
+    <div class="footer-content">
+      <div class="footer-section">
+        <p>LuminaFin <span id="appVersionFooter">v2.0.0 (local)</span></p>
+      </div>
+      <div class="footer-section">
+        <p>Desenvolvido por <strong>Izanagi</strong></p>
+      </div>
+      <div class="footer-socials">
+        <a href="https://www.instagram.com/prod.izanagi" target="_blank" rel="noopener noreferrer" title="Instagram" aria-label="Instagram">
+          <i class="fa-brands fa-instagram"></i>
+        </a>
+        <a href="https://www.youtube.com/@prod.izanagi" target="_blank" rel="noopener noreferrer" title="YouTube" aria-label="YouTube">
+          <i class="fa-brands fa-youtube"></i>
+        </a>
+        <a href="https://wa.me/5577984545" target="_blank" rel="noopener noreferrer" title="WhatsApp" aria-label="WhatsApp">
+          <i class="fa-brands fa-whatsapp"></i>
+        </a>
+        <a href="https://cristiansant17.github.io/portfolioProdIzanagi/" target="_blank" rel="noopener noreferrer" title="Portfólio" aria-label="Portfólio">
+          <i class="fa-solid fa-globe"></i>
+        </a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Modal: Add/Edit transaction -->
+  <div class="modal" id="transactionModal" aria-hidden="true">
+    <div class="modal-content">
+      <header>
+        <h3 id="transactionModalTitle">Novo lançamento</h3>
+        <button class="icon-button" data-close><i class="fa-solid fa-xmark"></i></button>
+      </header>
+      <form id="transactionForm">
+        <div class="preset-suggestions" id="transactionPresetSuggestions" aria-label="Sugestões de lançamento">
+          <span class="preset-suggestions-title">Sugestões rápidas</span>
+          <div class="preset-suggestions-list">
+            <button type="button" class="suggestion-chip" data-transaction-preset="housing">Moradia / contas</button>
+            <button type="button" class="suggestion-chip" data-transaction-preset="market">Alimentação / mercado</button>
+            <button type="button" class="suggestion-chip" data-transaction-preset="salary">Renda / salário</button>
+            <button type="button" class="suggestion-chip" data-transaction-preset="cashPurchase">Compra à vista</button>
+            <button type="button" class="suggestion-chip" data-transaction-preset="installmentPurchase">Compra parcelada</button>
+          </div>
+        </div>
+        <div class="form-grid">
+          <label>
+            Data
+            <input type="date" id="transactionDate" required />
+          </label>
+          <label>
+            Tipo
+            <select id="transactionType" required>
+              <option value="income">Entrada</option>
+              <option value="expense">Saída</option>
+              <option value="transfer">Transferência do cofrinho</option>
+            </select>
+          </label>
+          <label>
+            Categoria
+            <select id="transactionCategory" required></select>
+          </label>
+          <label>
+            Subcategoria
+            <input type="text" id="transactionSubcategory" placeholder="Ex: Mercado" />
+          </label>
+          <label>
+            <span id="transactionValueLabel">Valor em moeda de exibição</span>
+            <input type="number" id="transactionValue" step="0.01" min="0" required />
+          </label>
+          <label>
+            Forma de pagamento
+            <input type="text" id="transactionPayment" placeholder="Cartão, Pix, Dinheiro" />
+          </label>
+          <label>
+            Meio de pagamento
+            <select id="transactionPaymentMethod">
+              <option value="account">Conta / outro</option>
+              <option value="creditCard">Cartão de crédito</option>
+            </select>
+          </label>
+          <fieldset id="creditPurchaseFields" class="full-width credit-purchase-fields" hidden>
+            <legend>Compra no cartão</legend>
+            <div class="form-grid">
+              <label>Cartão
+                <select id="transactionCreditCard"></select>
+              </label>
+              <label>Parcelas
+                <select id="transactionInstallments">
+                  <option value="1">À vista (1x)</option>
+                </select>
+              </label>
+            </div>
+            <p class="field-help">A compra entra na fatura do ciclo, sem debitar a conta corrente neste momento.</p>
+          </fieldset>
+          <details class="context-help full-width">
+            <summary>Entenda cartão x saldo da conta</summary>
+            <p>A compra no crédito compromete o limite e aparece na fatura; o saldo da conta só muda quando a fatura é paga.</p>
+          </details>
+          <fieldset class="full-width coffer-operation-fields">
+            <legend>Vínculo com cofrinho (opcional)</legend>
+            <div class="form-grid">
+              <label>Operação
+                <select id="transactionCofferOperation">
+                  <option value="">Sem operação de cofrinho</option>
+                  <option value="deposit">Aporte / depósito</option>
+                  <option value="withdrawal">Resgate para a conta</option>
+                  <option value="purchase">Compra usando cofrinho</option>
+                  <option value="yield">Crédito de rendimento</option>
+                </select>
+              </label>
+              <label>Cofrinho
+                <select id="transactionCoffer"></select>
+              </label>
+            </div>
+            <p class="field-help">Aporte move dinheiro da conta para o cofrinho; não é despesa de consumo. Resgates retornam à conta.</p>
+          </fieldset>
+          <details class="context-help full-width">
+            <summary>Entenda saldo realizado x previsto</summary>
+            <p>O saldo realizado inclui apenas movimentos pagos que afetam a conta. Pendências e agendamentos ajudam a prever o mês, mas ainda não alteram esse saldo.</p>
+          </details>
+          <label>
+            Status
+            <select id="transactionStatus" required>
+              <option value="paid">Pago</option>
+              <option value="pending">Pendente</option>
+              <option value="scheduled">Agendado</option>
+            </select>
+            <small class="field-help">Pago altera o saldo realizado quando aplicável; pendente e agendado ficam fora dele.</small>
+          </label>
+          <label class="full-width">
+            Descrição <span class="optional-hint">(opcional)</span>
+            <textarea id="transactionDescription" rows="3" placeholder="Descrição detalhada"></textarea>
+          </label>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="secondary-button" data-close>Cancelar</button>
+          <button type="submit" class="primary-button">Salvar lançamento</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal" id="creditCardModal" aria-hidden="true">
+    <div class="modal-content">
+      <header>
+        <h3 id="creditCardModalTitle">Novo cartão</h3>
+        <button class="icon-button" type="button" data-close aria-label="Fechar cadastro de cartão"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      </header>
+      <form id="creditCardForm">
+        <div class="form-grid">
+          <label>Nome do cartão
+            <input id="creditCardName" type="text" maxlength="60" required />
+          </label>
+          <label>Ícone opcional
+            <input id="creditCardIcon" type="text" maxlength="8" placeholder="💳" />
+          </label>
+          <label>Cor
+            <input id="creditCardColor" type="color" value="#2563eb" />
+          </label>
+          <label>Limite total
+            <input id="creditCardLimit" type="number" min="0.01" step="0.01" required />
+          </label>
+          <label>Dia de fechamento
+            <input id="creditCardClosingDay" type="number" min="1" max="31" step="1" required />
+          </label>
+          <label>Dia de vencimento
+            <input id="creditCardDueDay" type="number" min="1" max="31" step="1" required />
+          </label>
+          <label class="checkbox-label"><input id="creditCardActive" type="checkbox" checked /> Ativo para novas compras</label>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="secondary-button" data-close>Cancelar</button>
+          <button type="submit" class="primary-button">Salvar cartão</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal" id="creditInvoicePaymentModal" aria-hidden="true">
+    <div class="modal-content">
+      <header>
+        <h3 id="creditInvoicePaymentTitle">Pagar fatura</h3>
+        <button class="icon-button" type="button" data-close aria-label="Fechar pagamento de fatura"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      </header>
+      <form id="creditInvoicePaymentForm">
+        <p id="creditInvoicePaymentSummary" class="field-help"></p>
+        <label>Valor do pagamento
+          <input id="creditInvoicePaymentAmount" type="number" min="0.01" step="0.01" required />
+        </label>
+        <button type="button" class="secondary-button" id="fillFullInvoicePayment">Pagar fatura completa</button>
+        <label>Data do pagamento
+          <input id="creditInvoicePaymentDate" type="date" required />
+        </label>
+        <label>Origem do pagamento
+          <select id="creditInvoicePaymentSource">
+            <option value="account">Saldo da conta</option>
+            <option value="coffer">Cofrinho habilitado para pagamentos</option>
+          </select>
+        </label>
+        <label id="creditInvoicePaymentCofferField" hidden>Cofrinho
+          <select id="creditInvoicePaymentCoffer"></select>
+        </label>
+        <div class="modal-actions">
+          <button type="button" class="secondary-button" data-close>Cancelar</button>
+          <button type="submit" class="primary-button">Confirmar pagamento</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal" id="deviceSyncModal" aria-hidden="true">
+          <div class="modal-content device-sync-modal" role="dialog" aria-modal="true" aria-labelledby="deviceSyncTitle">
+            <header>
+              <div>
+                <h3 id="deviceSyncTitle">Sincronizar dispositivos</h3>
+                <p>Dados transmitidos localmente. Nenhum dado financeiro é enviado a um servidor.</p>
+              </div>
+              <button class="icon-button" type="button" data-close aria-label="Fechar sincronização"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+            </header>
+            <div class="device-sync-content">
+              <p class="field-help">Pareamento direto exige que os dois dispositivos estejam na mesma rede local e que as duas telas permaneçam abertas. O código curto confirma a sessão; o QR contém os dados de conexão temporários.</p>
+              <p id="syncStatus" class="sync-status" role="status" aria-live="polite">Escolha uma forma de transferência.</p>
+              <div class="sync-mode-actions">
+                <button type="button" class="primary-button" id="syncStartOfferButton">Enviar para outro dispositivo</button>
+                <button type="button" class="secondary-button" id="syncOpenReceiverButton">Receber por pareamento</button>
+              </div>
+
+              <section class="sync-panel" id="syncSenderPanel" hidden>
+                <h4>1. Mostre esta oferta no dispositivo que receberá</h4>
+                <div class="sync-qr-wrap"><img id="syncOfferQr" alt="QR Code com a oferta de conexão direta" hidden /></div>
+                <label>Código curto de confirmação
+                  <input id="syncOfferCode" type="text" readonly />
+                </label>
+                <label>Oferta de conexão (copie ou escaneie no outro dispositivo)
+                  <textarea id="syncOfferSignal" rows="4" readonly></textarea>
+                </label>
+                <div class="sync-actions">
+                  <button type="button" class="secondary-button" id="syncCopyOfferButton">Copiar oferta</button>
+                  <button type="button" class="secondary-button" data-scan-target="syncOfferAnswerInput">Escanear resposta</button>
+                </div>
+                <label>2. Cole ou escaneie a resposta gerada pelo outro dispositivo
+                  <textarea id="syncOfferAnswerInput" rows="4" spellcheck="false"></textarea>
+                </label>
+                <button type="button" class="primary-button" id="syncConnectAnswerButton">Conectar e enviar dados</button>
+              </section>
+
+              <section class="sync-panel" id="syncReceiverPanel" hidden>
+                <h4>1. Leia ou cole a oferta do dispositivo de origem</h4>
+                <div class="sync-actions">
+                  <button type="button" class="secondary-button" data-scan-target="syncReceiverOfferInput">Ler QR com a câmera</button>
+                </div>
+                <label>Oferta recebida
+                  <textarea id="syncReceiverOfferInput" rows="4" spellcheck="false"></textarea>
+                </label>
+                <button type="button" class="primary-button" id="syncCreateAnswerButton">Criar resposta</button>
+                <div id="syncAnswerPanel" hidden>
+                  <h4>2. Mostre esta resposta de conexão ao dispositivo de origem</h4>
+                  <div class="sync-qr-wrap"><img id="syncAnswerQr" alt="QR Code com a resposta de conexão direta" hidden /></div>
+                  <label>Código curto — confirme se corresponde à origem
+                    <input id="syncAnswerCode" type="text" readonly />
+                  </label>
+                  <label>Resposta de conexão
+                    <textarea id="syncAnswerSignal" rows="4" readonly></textarea>
+                  </label>
+                  <button type="button" class="secondary-button" id="syncCopyAnswerButton">Copiar resposta</button>
+                </div>
+              </section>
+
+              <section class="sync-panel">
+                <h4>Pacote rápido / offline</h4>
+                <p>Gere um pacote comprimido para transferir por QR quando couber, ou por arquivo único. O pacote permanece no dispositivo até você exportá-lo.</p>
+                <div class="sync-actions">
+                  <button type="button" class="secondary-button" id="syncExportPackageButton">Gerar pacote e QR</button>
+                  <button type="button" class="secondary-button" id="syncDownloadPackageButton" disabled>Baixar arquivo único</button>
+                </div>
+                <div class="sync-qr-wrap"><img id="syncPackageQr" alt="QR Code do pacote offline" hidden /></div>
+                <label>Pacote codificado (também pode ser colado em outro aparelho)
+                  <textarea id="syncPackageOutput" rows="4" readonly></textarea>
+                </label>
+                <label>Importar pacote de sincronização
+                  <textarea id="syncPackageInput" rows="4" placeholder="Cole aqui um pacote LF1... ou use um arquivo"></textarea>
+                </label>
+                <div class="sync-actions">
+                  <button type="button" class="secondary-button" data-scan-target="syncPackageInput">Ler QR do pacote</button>
+                  <button type="button" class="secondary-button" id="syncChoosePackageFileButton">Escolher arquivo</button>
+                  <input type="file" id="syncPackageFile" accept=".lfsync,.txt,.json,application/json,text/plain" hidden />
+                  <button type="button" class="primary-button" id="syncImportPackageButton">Validar pacote</button>
+                </div>
+              </section>
+
+              <section class="sync-panel" id="syncScannerPanel" hidden>
+                <video id="syncScannerVideo" playsinline muted aria-label="Câmera para leitura de QR Code"></video>
+                <p>Posicione o QR Code dentro da imagem. Você também pode colar o código no campo correspondente.</p>
+                <button type="button" class="secondary-button" id="syncStopScannerButton">Parar câmera</button>
+              </section>
+
+              <section class="sync-panel sync-receive-actions" id="syncReceiveActions" hidden>
+                <h4>Pacote validado. Como deseja aplicar?</h4>
+                <p>Antes de aplicar, será exibido um comparativo por seção. Uma cópia síncrona do estado atual será salva localmente antes de qualquer alteração.</p>
+                <div class="sync-actions">
+                  <button type="button" class="primary-button" id="syncMergeButton">Mesclar alterações (recomendado)</button>
+                  <button type="button" class="danger-button" id="syncReplaceButton">Substituir tudo</button>
+                </div>
+              </section>
+            </div>
+          </div>
+  </div>
+
+  <!-- Modal: Add/Edit initial balance -->
+  <div class="modal" id="initialBalanceModal" aria-hidden="true">
+    <div class="modal-content">
+      <header>
+        <h3 id="initialBalanceModalTitle">Saldo inicial</h3>
+        <button class="icon-button" data-close aria-label="Fechar modal de saldo inicial"><i class="fa-solid fa-xmark"></i></button>
+      </header>
+      <form id="initialBalanceForm">
+        <div class="form-grid">
+          <label>
+            Valor inicial
+            <input type="number" id="initialBalanceValue" step="0.01" min="0" required />
+          </label>
+          <label>
+            Data de referência
+            <input type="date" id="initialBalanceDate" required />
+          </label>
+          <label class="full-width">
+            Observação
+            <input type="text" id="initialBalanceNote" placeholder="Ex: Saldo inicial do período" />
+          </label>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="secondary-button" data-close>Cancelar</button>
+          <button type="submit" class="primary-button">Salvar saldo inicial</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Add/Edit category -->
+  <div class="modal" id="categoryModal" aria-hidden="true">
+    <div class="modal-content">
+      <header>
+        <h3 id="categoryModalTitle">Nova categoria</h3>
+        <button class="icon-button" data-close><i class="fa-solid fa-xmark"></i></button>
+      </header>
+      <form id="categoryForm">
+        <div class="preset-suggestions" id="categoryPresetSuggestions" aria-label="Sugestões de categorias">
+          <span class="preset-suggestions-title">Sugestões rápidas</span>
+          <div class="preset-suggestions-list">
+            <button type="button" class="suggestion-chip" data-category-preset="wellbeing">Bem-estar</button>
+            <button type="button" class="suggestion-chip" data-category-preset="education">Educação</button>
+            <button type="button" class="suggestion-chip" data-category-preset="leisure">Lazer</button>
+          </div>
+        </div>
+        <div class="form-grid">
+          <label>
+            Nome
+            <input type="text" id="categoryName" required />
+          </label>
+          <label>
+            Tipo
+            <select id="categoryType" required>
+              <option value="expense">Saída</option>
+              <option value="income">Entrada</option>
+            </select>
+          </label>
+          <label>
+            Ícone
+            <input type="text" id="categoryIcon" placeholder="Emoji ou código FontAwesome" />
+          </label>
+          <label>
+            Subcategorias (separadas por vírgula)
+            <input type="text" id="categorySubcategories" placeholder="Mercado, Ifood" />
+          </label>
+          <label>
+            Limite mensal
+            <input type="number" id="categoryLimit" min="0" step="0.01" />
+          </label>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="secondary-button" data-close>Cancelar</button>
+          <button type="submit" class="primary-button">Salvar categoria</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Action confirmation -->
+  <div class="modal" id="confirmationModal" aria-hidden="true">
+    <div class="modal-content">
+      <header>
+        <h3 id="confirmationModalTitle">Confirmação necessária</h3>
+        <button class="icon-button" data-close aria-label="Fechar modal de confirmação"><i class="fa-solid fa-xmark"></i></button>
+      </header>
+      <form id="confirmationForm">
+        <div class="form-grid">
+          <p id="confirmationText">Digite CONFIRMAR para continuar.</p>
+          <label class="full-width">
+            Confirmação
+            <input type="text" id="confirmationInput" autocomplete="off" required />
+          </label>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="secondary-button" data-close>Cancelar</button>
+          <button type="submit" class="danger-button">Confirmar ação</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Add/Edit fixed expense -->
+  <div class="modal" id="fixedModal" aria-hidden="true">
+    <div class="modal-content">
+      <header>
+        <h3 id="fixedModalTitle">Novo gasto</h3>
+        <button class="icon-button" data-close><i class="fa-solid fa-xmark"></i></button>
+      </header>
+      <form id="fixedForm">
+        <div class="preset-suggestions" id="fixedPresetSuggestions" aria-label="Sugestões de gastos fixos">
+          <span class="preset-suggestions-title">Sugestões rápidas</span>
+          <div class="preset-suggestions-list">
+            <button type="button" class="suggestion-chip" data-fixed-preset="housing">Moradia</button>
+            <button type="button" class="suggestion-chip" data-fixed-preset="utilities">Contas recorrentes</button>
+            <button type="button" class="suggestion-chip" data-fixed-preset="subscription">Assinatura</button>
+          </div>
+        </div>
+        <div class="form-grid">
+          <label>
+            Descrição
+            <input type="text" id="fixedDescription" required />
+          </label>
+          <label>
+            Categoria
+            <select id="fixedCategory" required></select>
+          </label>
+          <label>
+            Valor (BRL)
+            <input type="number" id="fixedValue" step="0.01" min="0" required />
+          </label>
+          <label>
+            Tipo
+            <select id="fixedType" required>
+              <option value="fixed">Fixo (indefinido)</option>
+              <option value="variable">Variável (com duração)</option>
+            </select>
+          </label>
+          <label>
+            Dia vencimento
+            <input type="number" id="fixedDay" min="1" max="28" required />
+          </label>
+          <label id="durationLabelWrapper" style="display: none;">
+            Duração (meses)
+            <input type="number" id="fixedDuration" min="1" max="36" step="1" placeholder="Ex: 3" />
+          </label>
+          <label>
+            Ativo
+            <select id="fixedActive" required>
+              <option value="true">Sim</option>
+              <option value="false">Não</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="secondary-button" data-close>Cancelar</button>
+          <button type="submit" class="primary-button">Salvar gasto</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal" id="cofferModal" aria-hidden="true">
+    <div class="modal-content">
+      <header>
+        <h3 id="cofferModalTitle">Novo cofrinho</h3>
+        <button class="icon-button" data-close aria-label="Fechar cadastro de cofrinho"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      </header>
+      <form id="cofferForm">
+        <p class="field-help">Meta, prazo e regras avançadas são opcionais — você pode deixar isso para depois e ajustar quando quiser.</p>
+        <div class="preset-suggestions" id="cofferPresetSuggestions" aria-label="Perfis sugeridos de cofrinho">
+          <span class="preset-suggestions-title">Perfis sugeridos</span>
+          <div class="preset-suggestions-list">
+            <button type="button" class="suggestion-chip" data-coffer-preset="security">Reserva de segurança</button>
+            <button type="button" class="suggestion-chip" data-coffer-preset="medium">Meta de médio prazo</button>
+            <button type="button" class="suggestion-chip" data-coffer-preset="tier">Faixa de rendimento escalonado</button>
+            <button type="button" class="suggestion-chip" data-coffer-preset="purchase">Cofrinho dedicado a compras</button>
+          </div>
+        </div>
+        <div class="form-grid">
+          <label>Nome<input type="text" id="cofferName" maxlength="60" required /></label>
+          <label>Ícone<input type="text" id="cofferIcon" maxlength="8" value="💰" /></label>
+          <label>Meta opcional (BRL)<input type="number" id="cofferGoal" min="0" step="0.01" /></label>
+          <label class="advanced-option">Meta mensal de aporte (BRL)<input type="number" id="cofferMonthlyGoal" min="0" step="0.01" /></label>
+          <label class="advanced-option">Depósito automático simulado (BRL)<input type="number" id="cofferAutomaticDeposit" min="0" step="0.01" /></label>
+          <label class="advanced-option">Prazo em meses<input type="number" id="cofferTermMonths" min="1" max="600" step="1" /></label>
+          <label class="advanced-option">Limite máximo de depósito (BRL)<input type="number" id="cofferDepositLimit" min="0" step="0.01" /></label>
+          <label class="advanced-option">Taxa promocional (% do CDI)<input type="number" id="cofferBonusCdi" min="0" max="1000" step="0.01" value="100" /></label>
+          <label class="advanced-option">Teto de rendimento bonificado (BRL)<input type="number" id="cofferBonusCap" min="0" step="0.01" /></label>
+          <label class="advanced-option">Taxa após o teto (% do CDI)<input type="number" id="cofferExcessCdi" min="0" max="1000" step="0.01" value="100" /></label>
+          <label class="advanced-option">Taxa mensal customizada (%)<input type="number" id="cofferMonthlyRate" min="0" max="100" step="0.0001" /></label>
+          <label class="advanced-option">Início promocional<input type="date" id="cofferPromoStart" /></label>
+          <label class="advanced-option">Fim promocional<input type="date" id="cofferPromoEnd" /></label>
+          <label class="advanced-option">Após o prazo promocional
+            <select id="cofferPromoAfter"><option value="standard">Usar taxa padrão</option><option value="excess">Usar taxa excedente</option></select>
+          </label>
+          <label class="advanced-option">Incidência
+            <select id="cofferAccrualMode"><option value="business">Dias úteis</option><option value="calendar">Dias corridos</option></select>
+          </label>
+          <label class="advanced-option">Principal inicial (BRL)<input type="number" id="cofferInitialPrincipal" min="0" step="0.01" value="0" /></label>
+          <label class="advanced-option">Rendimento inicial (BRL)<input type="number" id="cofferInitialYield" min="0" step="0.01" value="0" /></label>
+          <label class="advanced-option">Ativo<select id="cofferActive"><option value="true">Sim</option><option value="false">Não</option></select></label>
+          <label class="checkbox-label advanced-option"><input type="checkbox" id="cofferPaymentEnabled" /> Habilitado para pagamentos</label>
+          <label class="checkbox-label advanced-option"><input type="checkbox" id="cofferAllowWithdrawalWithoutYieldLoss" /> Permite resgate sem perda de rendimento</label>
+        </div>
+        <p id="cofferCampaignNotice" class="field-help" aria-live="polite"></p>
+        <div class="modal-actions">
+          <button type="button" class="secondary-button" data-close>Cancelar</button>
+          <button type="submit" class="primary-button">Salvar cofrinho</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Admin Warning -->
+  <div class="modal" id="adminWarningModal" aria-hidden="true">
+    <div class="modal-content">
+      <header>
+        <h3><i class="fa-solid fa-triangle-exclamation" style="color: #f59e0b;"></i> Atenção - Zona de Risco</h3>
+        <button class="icon-button" data-close aria-label="Fechar aviso"><i class="fa-solid fa-xmark"></i></button>
+      </header>
+      <div class="form-grid">
+        <div style="background: rgba(245, 158, 11, 0.1); padding: 16px; border-radius: 8px; border-left: 4px solid #f59e0b;">
+          <p><strong>⚠️ Você está acessando o Painel Administrativo</strong></p>
+          <p style="margin: 8px 0;">Este painel contém operações que podem:</p>
+          <ul style="margin: 8px 0; padding-left: 20px;">
+            <li>Deletar todos os seus dados permanentemente</li>
+            <li>Corromper categorias e gastos fixos</li>
+            <li>Causar inconsistências nos relatórios</li>
+          </ul>
+          <p style="margin: 8px 0; color: #dc2626;"><strong>Recomendação: Faça um backup antes de realizar qualquer alteração!</strong></p>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="secondary-button" data-close>Entendi, continuar</button>
+        <button type="button" class="primary-button" id="makeBackupFromWarning"><i class="fa-solid fa-download"></i> Fazer Backup Agora</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Danger Confirmation -->
+  <div class="modal" id="dangerConfirmModal" aria-hidden="true">
+    <div class="modal-content">
+      <header>
+        <h3 id="dangerModalTitle"><i class="fa-solid fa-skull" style="color: #dc2626;"></i> Confirmação de Ação Perigosa</h3>
+        <button class="icon-button" data-close aria-label="Cancelar"><i class="fa-solid fa-xmark"></i></button>
+      </header>
+      <form id="dangerConfirmForm">
+        <div class="form-grid">
+          <div style="background: rgba(220, 38, 38, 0.1); padding: 16px; border-radius: 8px; border-left: 4px solid #dc2626;">
+            <p id="dangerWarningText">Esta ação não pode ser desfeita.</p>
+          </div>
+          <label class="full-width">
+            <strong>Digite <span id="confirmWord" style="background: #f3f4f6; padding: 2px 6px; border-radius: 4px;">CONFIRMAR</span> para prosseguir</strong>
+            <input type="text" id="dangerConfirmInput" autocomplete="off" placeholder="Digite aqui..." required />
+          </label>
+          <p style="color: #6b7280; font-size: 12px;">⚠️ Esta operação não pode ser desfeita!</p>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="secondary-button" data-close>Cancelar</button>
+          <button type="submit" class="danger-button" id="dangerSubmitBtn" disabled>Confirmar Ação</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Backup Progress -->
+  <div class="modal" id="backupProgressModal" aria-hidden="true">
+    <div class="modal-content">
+      <header>
+        <h3><i class="fa-solid fa-download" style="color: #3b82f6;"></i> Backup em Andamento</h3>
+      </header>
+      <div class="form-grid">
+        <div style="text-align: center; padding: 20px;">
+          <div style="display: inline-block; width: 60px; height: 60px; border: 4px solid #e5e7eb; border-top-color: #3b82f6; border-radius: 50%; animation: spin 1s linear infinite;"></div>
+          <p style="margin-top: 16px;">Salvando backup automaticamente...</p>
+          <p style="color: #6b7280; font-size: 12px;" id="backupStatusText">Por favor, aguarde.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <style>
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+  </style>
+
+  <!-- Modal: Tutorial/Como Usar -->
+  <div class="modal" id="tutorialModal" aria-hidden="true">
+    <div class="modal-content tutorial-modal-content">
+      <header>
+        <h3>👋 Bem-vindo ao LuminaFin!</h3>
+        <button class="icon-button" data-close aria-label="Fechar"><i class="fa-solid fa-xmark"></i></button>
+      </header>
+      <div class="form-grid">
+        <p style="color: #7dd3fc; font-size: 14px; margin: 0;">Parece que você está começando. Veja como usar o app:</p>
+        
+        <div style="background: rgba(56, 189, 248, 0.1); padding: 16px; border-radius: 8px; border-left: 4px solid #38bdf8; margin: 16px 0;">
+          <h4 style="margin-top: 0; color: #38bdf8;">📝 Primeiros Passos</h4>
+          <ul style="margin: 8px 0; padding-left: 20px;">
+            <li>Clique em <strong>"Novo lançamento"</strong> para registrar despesas ou receitas</li>
+            <li>Configure seu <strong>"Saldo inicial"</strong> nos filtros do Dashboard</li>
+            <li>Crie categorias e organize seus gastos</li>
+            <li>Acompanhe suas finanças no <strong>Dashboard</strong></li>
+          </ul>
+        </div>
+
+        <p style="color: #94a3b8; font-size: 13px; margin: 0;">Tem dúvidas? Clique no botão abaixo para acessar o menu de ajuda.</p>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="secondary-button" data-close>Fechar</button>
+        <button type="button" class="primary-button" id="goToHelpBtn">📖 Ir para "Tenho Dúvida"</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Add/Edit Goal -->
+  <div class="modal" id="goalModal" aria-hidden="true">
+    <div class="modal-content">
+      <header>
+        <h3 id="goalModalTitle">Nova Meta</h3>
+        <button class="icon-button" data-close><i class="fa-solid fa-xmark"></i></button>
+      </header>
+      <form id="goalForm">
+        <div class="preset-suggestions" id="goalPresetSuggestions" aria-label="Sugestões de metas">
+          <span class="preset-suggestions-title">Sugestões de meta</span>
+          <div class="preset-suggestions-list">
+            <button type="button" class="suggestion-chip" data-goal-preset="emergency">Reserva de emergência</button>
+            <button type="button" class="suggestion-chip" data-goal-preset="purchase">Objetivo de compra</button>
+            <button type="button" class="suggestion-chip" data-goal-preset="future">Projeto futuro</button>
+          </div>
+        </div>
+        <div class="form-grid">
+          <label>
+            Nome da Meta
+            <input type="text" id="goalName" required />
+          </label>
+          <label>
+            Valor da Meta
+            <input type="number" id="goalTarget" step="0.01" min="0" required />
+          </label>
+          <label>
+            Cor da Barra
+            <input type="color" id="goalColor" value="#38bdf8" />
+          </label>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="secondary-button" data-close>Cancelar</button>
+          <button type="submit" class="primary-button">Salvar Meta</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal" id="monthCloseModal" aria-hidden="true">
+    <div class="modal-content month-close-modal">
+      <header>
+        <div><h3>Fechamento do mês</h3><p>Revise pendências e compromissos sem alterar seus lançamentos.</p></div>
+        <button type="button" class="icon-button" data-close aria-label="Fechar fechamento mensal"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      </header>
+      <label class="month-close-period">Mês de referência
+        <input type="month" id="monthCloseMonth" />
+      </label>
+      <div id="monthCloseSummary" class="month-close-summary" aria-live="polite"></div>
+    </div>
+  </div>
+
+  <div class="modal" id="stateChangePreviewModal" aria-hidden="true">
+    <div class="modal-content state-change-preview-modal">
+      <header>
+        <div><h3 id="stateChangePreviewTitle">Prévia das alterações</h3><p id="stateChangePreviewMode"></p></div>
+        <button type="button" class="icon-button" data-dismiss-state-preview aria-label="Cancelar aplicação"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      </header>
+      <p id="stateChangePreviewSections" class="field-help"></p>
+      <div id="stateChangePreviewSummary" class="state-change-preview-summary" aria-live="polite"></div>
+      <div class="modal-actions">
+        <button type="button" class="secondary-button" data-dismiss-state-preview>Voltar</button>
+        <button type="button" class="primary-button" id="confirmStateChangePreview">Confirmar alterações</button>
+      </div>
+    </div>
+  </div>
+
+  <button type="button" class="missions-float-button" id="missionsFloatButton" aria-controls="missionsDrawer" aria-expanded="false">
+    <i class="fa-solid fa-route" aria-hidden="true"></i>
+    <span id="missionsFloatLabel">Missões · 0/9</span>
+  </button>
+  <button type="button" class="missions-reopen-button" id="reopenMissionsButton" hidden>Reabrir trilha de missões</button>
+  <aside class="missions-drawer" id="missionsDrawer" aria-hidden="true" aria-label="Painel de missões">
+    <header class="missions-drawer-header">
+      <div>
+        <span class="missions-kicker">Rota de progresso</span>
+        <h3>Missões</h3>
+      </div>
+      <button type="button" class="icon-button" id="closeMissionsDrawer" aria-label="Fechar painel de missões">
+        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+      </button>
+    </header>
+    <div class="missions-progress" aria-live="polite">
+      <div><span id="missionsProgressLabel">0 de 9 concluídas</span><strong id="missionsProgressPercent">0%</strong></div>
+      <progress id="missionsProgressBar" max="9" value="0"></progress>
+    </div>
+    <div class="missions-tabs" role="tablist" aria-label="Listas de missões">
+      <button type="button" class="active" role="tab" aria-selected="true" data-missions-tab="active">Ativas</button>
+      <button type="button" role="tab" aria-selected="false" data-missions-tab="completed">Concluídas</button>
+    </div>
+    <div class="missions-content" id="missionsActiveList" role="tabpanel"></div>
+    <div class="missions-content" id="missionsCompletedList" role="tabpanel" hidden></div>
+    <footer class="missions-drawer-footer">
+      <button type="button" class="secondary-button" id="minimizeMissionsButton">Minimizar trilha</button>
+      <button type="button" class="secondary-button" id="dismissMissionsButton">Dispensar por enquanto</button>
+    </footer>
+  </aside>
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+</body>
+</html>
