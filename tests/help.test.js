@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { filterHelpTopics, HELP_TOPICS } from '../src/core/help.js';
+import { filterHelpTopics, getHelpTopicsForMode, HELP_TOPICS } from '../src/core/help.js';
 
 describe('Guia Tenho Dúvida', () => {
   it('covers all main modules and financial status rules', () => {
@@ -28,5 +28,21 @@ describe('Guia Tenho Dúvida', () => {
     expect(filterHelpTopics(HELP_TOPICS, 'fatura').some((topic) => topic.id === 'faq')).toBe(true);
     expect(filterHelpTopics(HELP_TOPICS, 'cofrinho').some((topic) => topic.id === 'faq')).toBe(true);
     expect(filterHelpTopics(HELP_TOPICS, 'inexistente')).toEqual([]);
+  });
+
+  it('keeps essential answers focused and exposes advanced material in complete mode', () => {
+    const essential = JSON.stringify(getHelpTopicsForMode(HELP_TOPICS, 'essential')).toLocaleLowerCase('pt-BR');
+    const complete = JSON.stringify(getHelpTopicsForMode(HELP_TOPICS, 'complete')).toLocaleLowerCase('pt-BR');
+
+    ['saldo', 'lançamentos', 'fatura', 'cofrinho', 'backup', 'começar'].forEach((term) => {
+      expect(essential).toContain(term);
+    });
+    ['webrtc', 'ctrl+k', 'dias úteis', 'parceladas'].forEach((term) => {
+      expect(essential).not.toContain(term);
+      expect(complete).toContain(term);
+    });
+    expect(filterHelpTopics(HELP_TOPICS, 'p2p', 'essential')).toEqual([]);
+    expect(filterHelpTopics(HELP_TOPICS, 'p2p', 'complete').length).toBeGreaterThan(0);
+    expect(filterHelpTopics(HELP_TOPICS, 'backup', 'essential').length).toBeGreaterThan(0);
   });
 });

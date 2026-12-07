@@ -1,5 +1,6 @@
 import { toCents } from '../core/money.js';
 import { normalizeMissionState } from '../core/missions.js';
+import { normalizeAppearanceSettings } from '../core/appearance.js';
 
 export const STORAGE_KEY = 'LuminaFin-v1';
 export const SCHEMA_VERSION = 5;
@@ -35,7 +36,10 @@ function todayKey() {
 }
 
 function cents(value, centsValue) {
-  if (Number.isSafeInteger(centsValue)) return centsValue;
+  const parsedCents = centsValue === '' || centsValue === null || centsValue === undefined
+    ? NaN
+    : Number(centsValue);
+  if (Number.isSafeInteger(parsedCents)) return parsedCents;
   const number = Number(value);
   return Number.isFinite(number) ? toCents(number) : 0;
 }
@@ -43,14 +47,18 @@ function cents(value, centsValue) {
 function withMetadata(entity, prefix, index) {
   const source = entity && typeof entity === 'object' && !Array.isArray(entity) ? entity : {};
   const now = new Date().toISOString();
+  const isValidTimestamp = (value) => typeof value === 'string' && !Number.isNaN(Date.parse(value));
+  const id = source.id === undefined || source.id === null || String(source.id).trim() === ''
+    ? createId(prefix)
+    : String(source.id);
   return {
     ...source,
-    id: source.id === undefined || source.id === null || source.id === ''
-      ? createId(prefix)
-      : String(source.id),
-    createdAt: source.createdAt || now,
-    updatedAt: source.updatedAt || now,
-    deletedAt: source.deletedAt || null,
+    id,
+    createdAt: isValidTimestamp(source.createdAt) ? source.createdAt : now,
+    updatedAt: isValidTimestamp(source.updatedAt) ? source.updatedAt : now,
+    deletedAt: source.deletedAt === null || source.deletedAt === undefined || source.deletedAt === ''
+      ? null
+      : isValidTimestamp(source.deletedAt) ? source.deletedAt : null,
     version: Number.isInteger(source.version) && source.version > 0 ? source.version : 1,
     order: Number.isInteger(source.order) ? source.order : index
   };
@@ -59,18 +67,72 @@ function withMetadata(entity, prefix, index) {
 function normalizeTransaction(transaction, index) {
   transaction = transaction && typeof transaction === 'object' ? transaction : {};
   const normalized = withMetadata(transaction, 'transaction', index);
-  const valueCents = cents(transaction.value, transaction.valueCents);
+  const value = transaction.value ?? transaction.amount ?? transaction.total;
+  const valueCents = cents(value, transaction.valueCents ?? transaction.amountCents);
+  const rawType = String(transaction.type || '').toLowerCase();
+  const type = ['income', 'expense', 'transfer'].includes(rawType)
+    ? rawType
+    : transaction.isIncome === true ? 'income' : 'expense';
+  const rawStatus = String(transaction.status || '').toLowerCase();
+  const legacySource = String(transaction.sourceType || '').toLowerCase();
+  const statusAliases = {
+    pago: 'paid',
+    paid: 'paid',
+    completed: 'paid',
+    concluido: 'paid',
+    pendente: 'pending',
+    pending: 'pending',
+    agendado: 'scheduled',
+    scheduled: 'scheduled'
+  };
+  const rawOperation = transaction.cofferOperation || transaction.cofferAction
+    || (['coffer', 'savings', 'piggy-bank'].includes(legacySource)
+      ? transaction.operation || transaction.type
+      : '');
+  const date = transaction.date
+    || transaction.transactionDate
+    || transaction.purchaseDate
+    || (typeof transaction.createdAt === 'string' ? transaction.createdAt.slice(0, 10) : '')
+    || todayKey();
+  const category = transaction.category && typeof transaction.category === 'object'
+    ? String(transaction.category.id || transaction.category.name || '')
+    : typeof transaction.category === 'string' ? transaction.category : '';
+  const categoryName = transaction.category && typeof transaction.category === 'object'
+    ? String(transaction.category.name || '')
+    : String(transaction.categoryName || '');
+  const description = transaction.description ?? transaction.note ?? transaction.title ?? '';
+  const paymentMethod = String(transaction.paymentMethod || transaction.payment || '').toLowerCase();
+  const sourceTypeAliases = {
+    credit: 'creditPurchase',
+    'credit-purchase': 'creditPurchase',
+    'invoice-payment': 'creditInvoicePayment',
+    'credit-invoice-payment': 'creditInvoicePayment'
+  };
+  const rawSourceType = String(transaction.sourceType || '').toLowerCase();
+  let sourceType = sourceTypeAliases[rawSourceType] || transaction.sourceType || null;
+  if (!sourceType && (transaction.creditCardId || transaction.cardId)
+    && (paymentMethod.includes('credit') || paymentMethod.includes('crédito') || transaction.installmentCount)) {
+    sourceType = 'creditPurchase';
+  }
+  if (['coffer', 'savings', 'piggy-bank'].includes(legacySource)) sourceType = 'coffer';
   return {
     ...normalized,
+    type,
     valueCents,
     value: valueCents / 100,
-    date: transaction.date || '',
-    description: typeof transaction.description === 'string'
-      ? transaction.description.slice(0, 200)
-      : '',
-    status: ['paid', 'pending', 'scheduled'].includes(transaction.status)
+    date,
+    category,
+    categoryName,
+    description: typeof description === 'string' ? description.slice(0, 200) : '',
+    status: statusAliases[rawStatus] || (['paid', 'pending', 'scheduled'].includes(transaction.status)
       ? transaction.status
-      : 'paid'
+      : 'paid'),
+    sourceType,
+    creditCardId: transaction.creditCardId || transaction.cardId || undefined,
+    creditInvoiceId: transaction.creditInvoiceId || transaction.invoiceId || undefined,
+    installmentCount: transaction.installmentCount || transaction.installments || 1,
+    cofferId: transaction.cofferId || transaction.savingsId || '',
+    cofferOperation: rawOperation
   };
 }
 
@@ -94,9 +156,13 @@ function normalizeCoffer(coffer, index) {
     ...normalized,
     name,
     type: 'common',
-    active: coffer.active !== false,
+    icon: typeof coffer.icon === 'string' && Array.from(coffer.icon).length <= 8 && !/[<>]/.test(coffer.icon)
+      ? coffer.icon
+      : '💰',
+    color: /^#[0-9a-f]{6}$/i.test(coffer.color || '') ? coffer.color : '#38bdf8',
+    active: coffer.active !== false && coffer.active !== 'false',
     principalCents: cents(coffer.principal, coffer.principalCents),
-    yieldCents: cents(coffer.yield, coffer.yieldCents),
+    yieldCents: cents(coffer.yield ?? coffer.interest, coffer.yieldCents ?? coffer.interestCents),
     goalCents: cents(coffer.goal, coffer.goalCents),
     monthlyDepositGoalCents: cents(coffer.monthlyDepositGoal, coffer.monthlyDepositGoalCents),
     depositLimitCents: cents(coffer.depositLimit, coffer.depositLimitCents),
@@ -118,34 +184,45 @@ function normalizeCreditCard(card, index) {
   const normalized = withMetadata(card, 'credit-card', index);
   return {
     ...normalized,
-    name: typeof card.name === 'string' ? card.name : '',
-    icon: typeof card.icon === 'string' ? card.icon : '💳',
+    name: typeof card.name === 'string' && card.name.trim()
+      ? card.name.trim()
+      : typeof card.description === 'string' && card.description.trim()
+        ? card.description.trim()
+        : `Cartão importado ${index + 1}`,
+    icon: typeof card.icon === 'string' && Array.from(card.icon).length <= 8 && !/[<>]/.test(card.icon)
+      ? card.icon
+      : '💳',
     color: /^#[0-9a-f]{6}$/i.test(card.color || '') ? card.color : '#2563eb',
-    limitCents: cents(card.limit, card.limitCents),
+    limitCents: cents(card.limit ?? card.creditLimit, card.limitCents ?? card.creditLimitCents),
     closingDay: Number.isInteger(card.closingDay) ? card.closingDay : 1,
     dueDay: Number.isInteger(card.dueDay) ? card.dueDay : 10,
-    active: card.active !== false
+    active: card.active !== false && card.active !== 'false'
   };
 }
 
 function normalizeCreditInstallment(item, index) {
   item = item && typeof item === 'object' ? item : {};
   const normalized = withMetadata(item, 'credit-installment', index);
-  const amountCents = cents(item.amount, item.amountCents);
-  const paidCents = cents(item.paid, item.paidCents);
+  const amountCents = cents(item.amount ?? item.value, item.amountCents ?? item.valueCents);
+  const rawStatus = String(item.status || '').toLowerCase();
+  const hasPaidAmount = item.paid !== undefined || item.paidAmount !== undefined
+    || item.paidCents !== undefined || item.paidAmountCents !== undefined;
+  const paidCents = !hasPaidAmount && ['paid', 'paga', 'pago'].includes(rawStatus)
+    ? amountCents
+    : cents(item.paid ?? item.paidAmount, item.paidCents ?? item.paidAmountCents);
   return {
     ...normalized,
-    cardId: String(item.cardId || ''),
-    purchaseId: String(item.purchaseId || ''),
-    invoiceId: String(item.invoiceId || ''),
-    purchaseDate: item.purchaseDate || '',
-    invoiceMonth: item.invoiceMonth || '',
+    cardId: String(item.cardId || item.creditCardId || ''),
+    purchaseId: String(item.purchaseId || item.transactionId || ''),
+    invoiceId: String(item.invoiceId || item.creditInvoiceId || ''),
+    purchaseDate: item.purchaseDate || item.date || '',
+    invoiceMonth: item.invoiceMonth || item.month || '',
     installmentNumber: Number.isInteger(item.installmentNumber) ? item.installmentNumber : 1,
     installmentCount: Number.isInteger(item.installmentCount) ? item.installmentCount : 1,
     amountCents,
     paidCents,
-    status: ['open', 'partial', 'paid'].includes(item.status)
-      ? item.status
+    status: ['open', 'partial', 'paid'].includes(rawStatus)
+      ? rawStatus
       : paidCents >= amountCents ? 'paid' : paidCents > 0 ? 'partial' : 'open'
   };
 }
@@ -155,16 +232,23 @@ function normalizeCreditInvoice(invoice, index) {
   const normalized = withMetadata(invoice, 'credit-invoice', index);
   return {
     ...normalized,
-    cardId: String(invoice.cardId || ''),
-    invoiceMonth: invoice.invoiceMonth || '',
+    cardId: String(invoice.cardId || invoice.creditCardId || ''),
+    invoiceMonth: invoice.invoiceMonth || invoice.month || '',
     closingDate: invoice.closingDate || '',
     dueDate: invoice.dueDate || '',
     installmentIds: Array.isArray(invoice.installmentIds)
       ? invoice.installmentIds.map(String)
       : [],
-    totalCents: cents(invoice.total, invoice.totalCents),
-    paidCents: cents(invoice.paid, invoice.paidCents),
-    status: ['open', 'closed', 'paid'].includes(invoice.status) ? invoice.status : 'open'
+    totalCents: cents(invoice.total ?? invoice.amount, invoice.totalCents ?? invoice.amountCents),
+    paidCents: cents(
+      invoice.paid ?? invoice.paidAmount
+        ?? (invoice.status === 'paid' ? invoice.total ?? invoice.amount : undefined),
+      invoice.paidCents ?? invoice.paidAmountCents
+        ?? (invoice.status === 'paid' ? invoice.totalCents ?? invoice.amountCents : undefined)
+    ),
+    status: ['open', 'closed', 'paid'].includes(String(invoice.status || '').toLowerCase())
+      ? String(invoice.status).toLowerCase()
+      : 'open'
   };
 }
 
@@ -172,15 +256,24 @@ function normalizeCategory(category, index) {
   category = category && typeof category === 'object' ? category : {};
   const normalized = withMetadata(category, 'category', index);
   const limitCents = cents(category.limit, category.limitCents);
-  return { ...normalized, limitCents, limit: limitCents / 100 };
+  const icon = typeof category.icon === 'string'
+    && Array.from(category.icon).length <= 8
+    && !/[<>]/.test(category.icon)
+    ? category.icon
+    : '•';
+  return { ...normalized, icon, limitCents, limit: limitCents / 100 };
 }
 
 function normalizeGoal(goal, index) {
   goal = goal && typeof goal === 'object' ? goal : {};
   const normalized = withMetadata(goal, 'goal', index);
-  const targetCents = cents(goal.targetValue, goal.targetCents);
+  const targetCents = cents(
+    goal.targetValue ?? goal.target ?? goal.amount,
+    goal.targetCents ?? goal.amountCents
+  );
   return {
     ...normalized,
+    name: goal.name || goal.title || 'Meta importada',
     targetCents,
     targetValue: targetCents / 100,
     color: /^#[0-9a-f]{6}$/i.test(goal.color || '') ? goal.color : '#38bdf8'
@@ -191,7 +284,36 @@ function normalizeSavingsGoal(goal, index) {
   goal = goal && typeof goal === 'object' ? goal : {};
   const normalized = withMetadata(goal, 'savings-goal', index);
   const monthlyGoalCents = cents(goal.monthlyGoal, goal.monthlyGoalCents);
-  return { ...normalized, monthlyGoalCents, monthlyGoal: monthlyGoalCents / 100 };
+  return {
+    ...normalized,
+    name: goal.name || goal.title || 'Meta importada',
+    deadline: Number.isInteger(goal.deadline) && goal.deadline > 0 ? goal.deadline : 12,
+    monthlyGoalCents,
+    monthlyGoal: monthlyGoalCents / 100
+  };
+}
+
+function normalizeFixedExpense(item, index) {
+  item = item && typeof item === 'object' ? item : {};
+  const normalized = withMetadata(item, 'fixed-expense', index);
+  const valueCents = cents(item.value ?? item.amount, item.valueCents ?? item.amountCents);
+  return {
+    ...normalized,
+    description: item.description || item.name || item.title || 'Gasto fixo importado',
+    category: item.category && typeof item.category === 'object'
+      ? String(item.category.id || item.category.name || '')
+      : String(item.category || item.categoryId || ''),
+    categoryName: item.category && typeof item.category === 'object'
+      ? String(item.category.name || '')
+      : String(item.categoryName || ''),
+    active: item.active === undefined ? true : item.active === true || item.active === 'true',
+    type: item.type === 'variable' ? 'variable' : 'fixed',
+    day: Number.isInteger(item.day) ? item.day : Number.isInteger(item.dueDay) ? item.dueDay : 1,
+    startMonth: item.startMonth || item.startDate?.slice?.(0, 7) || '',
+    duration: Number.isInteger(item.duration) ? item.duration : 1,
+    valueCents,
+    value: valueCents / 100
+  };
 }
 
 export function createEmptyState() {
@@ -234,7 +356,14 @@ export function createEmptyState() {
         background: '#0b1120',
         header: '#111827',
         card: '#111827',
-        accent: '#38bdf8'
+        accent: '#38bdf8',
+        text: '#edf3fa',
+        border: '#9db1c8'
+      },
+      appearance: {
+        density: 'comfortable',
+        radiusScale: 1,
+        fontScale: 1
       }
     }
   };
@@ -271,23 +400,16 @@ export function migrateState(raw, sidecar = {}) {
   state.categories = (Array.isArray(source.categories) ? source.categories : [])
     .map(normalizeCategory);
   state.fixedExpenses = (Array.isArray(source.fixedExpenses) ? source.fixedExpenses : [])
-    .map((item, index) => {
-      item = item && typeof item === 'object' ? item : {};
-      const normalized = withMetadata(item, 'fixed-expense', index);
-      const valueCents = cents(item.value, item.valueCents);
-      return {
-        ...normalized,
-        active: item.active === true || item.active === 'true',
-        type: item.type === 'variable' ? 'variable' : 'fixed',
-        valueCents,
-        value: valueCents / 100
-      };
-    });
+    .map(normalizeFixedExpense);
   state.initialBalances = legacyInitialBalances.map((item, index) => {
     item = item && typeof item === 'object' ? item : {};
     const normalized = withMetadata(item, 'initial-balance', index);
-    const valueCents = cents(item.value, item.valueCents);
-    return { ...normalized, valueCents, value: valueCents / 100 };
+    const valueCents = cents(
+      item.value ?? item.amount ?? item.balance,
+      item.valueCents ?? item.amountCents ?? item.balanceCents
+    );
+    const date = item.date || item.effectiveDate || item.createdAt?.slice?.(0, 10) || todayKey();
+    return { ...normalized, date, valueCents, value: valueCents / 100 };
   });
   state.goals = (Array.isArray(source.goals) ? source.goals : [])
     .map(normalizeGoal);
@@ -334,8 +456,29 @@ export function migrateState(raw, sidecar = {}) {
     ...state.settings,
     ...(source.settings && typeof source.settings === 'object' ? source.settings : {})
   };
+  if (!source.settings || typeof source.settings.themeMode !== 'string') {
+    state.settings.themeMode = ['light', 'dark'].includes(state.settings.theme)
+      ? state.settings.theme
+      : 'dark';
+  }
+  if (source.settings?.notificationsEnabled === undefined
+    && typeof source.settings?.notifications === 'boolean') {
+    state.settings.notificationsEnabled = source.settings.notifications;
+  }
+  if (source.settings?.annualInflationBps !== undefined
+    && Number.isInteger(Number(source.settings.annualInflationBps))) {
+    state.settings.annualInflationBps = Number(source.settings.annualInflationBps);
+  }
+  if (source.settings?.annualInflationBps === undefined) {
+    const legacyInflation = source.settings?.annualInflationPercent
+      ?? source.settings?.annualInflationRate;
+    if (Number.isFinite(Number(legacyInflation))) {
+      state.settings.annualInflationBps = Math.round(Number(legacyInflation) * 100);
+    }
+  }
   state.settings.interfaceMode = state.settings.interfaceMode === 'complete' ? 'complete' : 'essential';
   state.settings.demoMode = state.settings.demoMode === true;
+  state.settings = normalizeAppearanceSettings(state.settings);
   const baseCurrency = state.settings.baseCurrency || 'BRL';
   const displayCurrency = state.settings.currency || baseCurrency;
   if (displayCurrency !== baseCurrency && !state.fxRates.some((item) => (

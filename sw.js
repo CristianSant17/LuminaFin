@@ -1,4 +1,4 @@
-const CACHE_VERSION = '2.0.9';
+const CACHE_VERSION = '2.0.11';
 const LOCAL_CACHE = `LuminaFin-local-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `LuminaFin-runtime-${CACHE_VERSION}`;
 const LOCAL_ASSETS = [
@@ -19,10 +19,15 @@ const LOCAL_ASSETS = [
   'src/core/missions.js',
   'src/core/device-sync.js',
   'src/core/backup.js',
+  'src/core/destructive-actions.js',
+  'src/core/month-close.js',
+  'src/core/state-preview.js',
   'src/core/version.js',
   'src/core/validation.js',
   'src/storage/schema.js',
   'src/ui/navigation.js',
+  'src/ui/service-worker-updates.js',
+  'src/ui/shortcuts.js',
   'node_modules/qrcode-generator/dist/qrcode.mjs',
   'manifest.json',
   'icon.svg',
@@ -34,7 +39,10 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(LOCAL_CACHE).then((cache) => cache.addAll(LOCAL_ASSETS))
   );
-  self.skipWaiting();
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {

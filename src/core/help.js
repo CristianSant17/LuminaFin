@@ -1,6 +1,7 @@
 export const HELP_TOPICS = [
   {
     id: 'start',
+    level: 'essential',
     title: 'Por onde começar em 3 minutos',
     intro: 'Você não precisa configurar tudo antes de usar. Com o saldo inicial e um lançamento, o LuminaFin já mostra uma visão útil.',
     blocks: [
@@ -10,8 +11,9 @@ export const HELP_TOPICS = [
   },
   {
     id: 'overview',
+    level: 'essential',
     title: 'Visão geral',
-    intro: 'O LuminaFin é um organizador financeiro pessoal local. Ele ajuda a registrar movimentos, planejar cenários e acompanhar metas, sem executar operações bancárias.',
+    intro: 'O LuminaFin é um organizador financeiro pessoal local. Ele ajuda a registrar entradas e saídas e acompanhar sua conta, sem executar operações bancárias.',
     blocks: [
       { title: 'Como usar', items: ['Comece pelo saldo inicial e pelos lançamentos do período.', 'Use categorias para separar receitas e despesas.', 'Revise o Dashboard e os relatórios após registrar dados.'] },
       { title: 'Limitação importante', items: ['Os dados ficam no navegador deste dispositivo.', 'Não há ligação bancária, cartão real, investimento ou envio de dinheiro.', 'Salve backups antes de limpar dados ou trocar de navegador.'] }
@@ -19,14 +21,16 @@ export const HELP_TOPICS = [
   },
   {
     id: 'navigation',
+    level: 'essential',
     title: 'Navegação',
     intro: 'O menu lateral concentra as áreas principais. Em telas menores, use o botão de menu para abrir e fechar a navegação.',
     blocks: [
-      { title: 'Áreas disponíveis', items: ['Dashboard: visão do período, composição da conta e projeções.', 'Lançamentos: cadastro, edição, filtros e status dos movimentos.', 'Cartões: limites, compras parceladas e faturas.', 'Cofrinhos: reservas, metas e rendimentos simulados.', 'Gastos Fixos: recorrências fixas ou por duração.', 'Categorias: classificação e limites mensais.', 'Relatórios: análises, cenários, metas e projeções.', 'Tenho Dúvida: busca de respostas e orientações.', 'Configurações: moeda, aparência, backup e dados.'] }
+      { title: 'Áreas disponíveis', items: ['Dashboard: saldo, receitas, despesas e visão do período.', 'Lançamentos: registre e consulte entradas e saídas.', 'Cartões: acompanhe compras e faturas.', 'Cofrinhos: organize reservas e acompanhe valores guardados.', 'Gastos Fixos: gerencie despesas recorrentes.', 'Categorias: classifique movimentos e defina limites mensais.', 'Relatórios: consulte análises financeiras.', 'Tenho Dúvida: busque respostas e orientações.', 'Configurações: ajuste moeda, aparência e backup.'] }
     ]
   },
   {
     id: 'balances',
+    level: 'essential',
     title: 'Saldo e status',
     intro: 'A conta realizada usa o saldo inicial próprio e apenas lançamentos que efetivamente impactam a conta.',
     blocks: [
@@ -38,18 +42,23 @@ export const HELP_TOPICS = [
   },
   {
     id: 'modules',
+    level: 'essential',
     title: 'Módulos',
     intro: 'Cada módulo resolve uma etapa do planejamento pessoal.',
     blocks: [
-      { title: 'Dashboard', items: ['Mostra saldo realizado, saldo projetado, receitas, despesas e posição dos cofrinhos.', 'Os filtros de ano e mês alteram a visão sem mudar os dados registrados.'] },
-      { title: 'Lançamentos', items: ['Permite entrada, saída e operação vinculada a cofrinho.', 'As sugestões rápidas aplicam um perfil editável antes do salvamento.', 'Compras no cartão podem usar 1x até 24x e entram nas faturas correspondentes.'] },
-      { title: 'Categorias e gastos fixos', items: ['Categorias personalizadas podem receber subcategorias e limite mensal.', 'Gastos fixos indefinidos se repetem; gastos variáveis terminam após a duração informada.', 'Aplicar gastos do mês gera ocorrências pendentes ou agendadas sem duplicar o mês.'] },
-      { title: 'Cofrinhos', items: ['Principal e rendimento são apresentados separadamente.', 'Taxa, teto, prazo, limite de depósito, uso em pagamentos e rendimento por dias úteis ou corridos são configuráveis.', 'Rendimentos automáticos podem ser ajustados manualmente por lançamento.'] },
-      { title: 'Cartões e faturas', items: ['Uma compra compromete o limite total das parcelas até o pagamento correspondente.', 'Pagar parcela ou fatura libera apenas o valor pago.', 'A aba Faturas filtra o cartão e o ciclo e detalha compra, parcela e saldo.'] }
+      { title: 'Dashboard', items: ['Mostra o saldo da conta, receitas, despesas e posição dos cofrinhos.', 'Os filtros de ano e mês alteram a visão sem mudar os dados registrados.'] },
+      { title: 'Lançamentos', items: ['Permite registrar uma entrada ou saída e escolher a categoria correspondente.', 'As sugestões rápidas aplicam um perfil editável antes do salvamento.'] },
+      { title: 'Categorias', items: ['Categorias classificam entradas e despesas e podem ter subcategorias e limite mensal.'] },
+      { title: 'Gastos fixos avançados', level: 'complete', items: ['Gastos fixos indefinidos se repetem; gastos variáveis terminam após a duração informada.', 'Aplicar gastos do mês gera ocorrências pendentes ou agendadas sem duplicar o mês.'] },
+      { title: 'Cofrinhos', items: ['Use um cofrinho para separar uma reserva do saldo da conta.', 'Aportes transferem dinheiro da conta para a reserva; resgates devolvem o valor para a conta.'] },
+      { title: 'Cartões e faturas', items: ['Compras no cartão aparecem na fatura e não reduzem o saldo da conta no momento da compra.', 'Consulte a fatura na área Cartões e registre o pagamento quando ele ocorrer.'] },
+      { title: 'Regras avançadas de cofrinhos', level: 'complete', items: ['Principal e rendimento são apresentados separadamente.', 'Taxa, teto, prazo, limite de depósito, uso em pagamentos e rendimento por dias úteis ou corridos são configuráveis.', 'Rendimentos automáticos podem ser ajustados manualmente por lançamento.'] },
+      { title: 'Regras avançadas de cartões', level: 'complete', items: ['Compras podem ser parceladas de 1x a 24x e cada parcela entra na fatura correspondente.', 'O limite fica comprometido pelo total das parcelas até cada pagamento.', 'A aba Faturas filtra o cartão e o ciclo e detalha compra, parcela e saldo.'] }
     ]
   },
   {
     id: 'planning',
+    level: 'complete',
     title: 'Metas e planejamento',
     intro: 'Metas, cenários e verificações ajudam a testar decisões antes de executar gastos.',
     blocks: [
@@ -61,37 +70,45 @@ export const HELP_TOPICS = [
   },
   {
     id: 'faq',
+    level: 'essential',
     title: 'FAQ prático',
     intro: 'Respostas rápidas para as dúvidas mais comuns durante o uso.',
     blocks: [
       { title: 'Pago, pendente e agendado', items: ['Pago altera o saldo realizado quando afeta a conta.', 'Pendente ainda não foi concluído; aparece como compromisso, sem alterar o saldo realizado.', 'Agendado é uma previsão futura e também não altera o saldo realizado.'] },
-      { title: 'Cartão e cofrinhos', items: ['Uma compra no crédito compromete o limite e a fatura, mas não reduz a conta na hora.', 'Aporte é uma transferência da conta para um cofrinho, não uma despesa de consumo.', 'O rendimento do cofrinho é uma estimativa local e pode ser ajustado para corresponder ao valor observado.'] },
-      { title: 'Offline, sincronização e backup', items: ['Depois de carregar, o app pode funcionar offline neste navegador; recursos externos podem depender de internet.', 'Sincronize por pareamento local ou pacote. Antes de aplicar, o app valida e salva um backup no dispositivo.', 'Backup exporta um arquivo que você deve guardar fora do navegador. Não há sincronização bancária nem nuvem automática.'] }
+      { title: 'Cartão e cofrinhos', items: ['Uma compra no crédito aparece na fatura e não reduz a conta na hora.', 'Aporte é uma transferência da conta para um cofrinho, não uma despesa de consumo.'] },
+      { title: 'Rendimento de cofrinhos', level: 'complete', items: ['O rendimento do cofrinho é uma estimativa local e pode ser ajustado para corresponder ao valor observado.'] },
+      { title: 'Backup', items: ['Exporte um backup regularmente em Configurações e guarde o arquivo fora do navegador.'] },
+      { title: 'Offline e sincronização', level: 'complete', items: ['Depois de carregar, o app pode funcionar offline neste navegador; recursos externos podem depender de internet.', 'Sincronize por pareamento local ou pacote. Antes de aplicar, o app valida e salva um backup no dispositivo.', 'Não há sincronização bancária nem nuvem automática.'] }
     ]
   },
   {
     id: 'daily',
+    level: 'essential',
     title: 'Uso diário',
     intro: 'Fluxos recomendados para manter os dados consistentes.',
     blocks: [
       { title: 'Rotina curta', items: ['Registre o movimento no dia em que ocorreu.', 'Use description clara e subcategoria específica.', 'Revise pendências e faturas em aberto.', 'Faça conferência mensal antes de fechar o período.'] },
-      { title: 'Presets e atalhos', items: ['Presets podem ser aplicados com um clique e todos os campos permanecem editáveis.', 'Shift+N abre novo lançamento.', 'Shift+C abre nova categoria.', 'Shift+F abre novo gasto fixo.', 'Ctrl+K ou Cmd+K abre o comando de busca rápido.'] }
+      { title: 'Presets e atalhos', level: 'complete', items: ['Presets podem ser aplicados com um clique e todos os campos permanecem editáveis.', 'Shift+N abre novo lançamento.', 'Shift+C abre nova categoria.', 'Shift+F abre novo gasto fixo.', 'Ctrl+K ou Cmd+K abre o comando de busca rápido.'] }
     ]
   },
   {
     id: 'data',
+    level: 'essential',
     title: 'Dados e segurança',
     intro: 'A persistência é local e deve ser tratada como responsável pelo usuário.',
     blocks: [
-      { title: 'localStorage', items: ['O estado, tema e preferências são armazenados no navegador.', 'Limpar dados do navegador remove o histórico salvo.', 'Dados em um navegador não aparecem automaticamente em outros dispositivos.'] },
-      { title: 'Backup e importação', items: ['Crie backups JSON periodicamente pela seção Configurações; todos os módulos vêm selecionados por padrão e você pode escolher o que exportar.', 'Ao restaurar, somente os módulos marcados são substituídos; vínculos necessários podem incluir categorias relacionadas.', 'Antes de importar, o estado atual é baixado como backup síncrono. O arquivo recebido é validado antes de gravar, e formatos antigos continuam aceitos.', 'Um lembrete discreto avisa quando nunca houve backup, quando ele está antigo ou quando há alterações posteriores; você pode adiá-lo.'] },
-      { title: 'Sincronização entre dispositivos', items: ['O pareamento WebRTC transfere dados diretamente entre dois navegadores; não usa servidor de dados ou conta em nuvem.', 'Sem um serviço de sinalização, a oferta e a resposta precisam ser trocadas por QR Code ou cópia de texto, e os dispositivos devem estar na mesma rede local.', 'O pacote offline pode ser comprimido, exportado como arquivo único ou lido por QR quando couber.', 'Ao receber dados, escolha mesclar por IDs e timestamps ou substituir tudo. O estado atual recebe um backup local síncrono antes da gravação, e o pacote é validado pelo schema completo.', 'A mesclagem resolve conflitos pelo updatedAt, versão e exclusão mais recente; faça um backup externo antes de mudanças importantes.'] },
-      { title: 'JSON, lixeira e ações críticas', items: ['O editor JSON é avançado: alterações podem invalidar regras ou vínculos.', 'A lixeira permite recuperar alguns itens excluídos conforme a ação disponível.', 'Limpar categorias, lançamentos ou todos os dados exige confirmações explícitas.'] },
-      { title: 'Tema e PWA', items: ['Tema claro e escuro podem ser configurados por preferência e cores.', 'O PWA pode instalar o LuminaFin no dispositivo quando o navegador suportar.', 'Uma instalação não cria sincronização bancária ou em nuvem.'] }
+      { title: 'localStorage', level: 'complete', items: ['O estado, tema e preferências são armazenados no navegador.', 'Limpar dados do navegador remove o histórico salvo.', 'Dados em um navegador não aparecem automaticamente em outros dispositivos.'] },
+      { title: 'Onde ficam seus dados', items: ['Seus dados ficam salvos neste navegador e não são enviados automaticamente para uma conta na nuvem.', 'Faça backups periódicos para poder recuperar seus dados.'] },
+      { title: 'Backup', items: ['Crie backups periodicamente pela seção Configurações e guarde o arquivo em um local seguro.', 'Um lembrete avisa quando o backup está antigo ou quando há alterações posteriores; você pode adiá-lo.'] },
+      { title: 'Importação e restauração', level: 'complete', items: ['Todos os módulos vêm selecionados por padrão e você pode escolher o que exportar.', 'Ao restaurar, somente os módulos marcados são substituídos; vínculos necessários podem incluir categorias relacionadas.', 'Antes de importar, o estado atual é baixado como backup síncrono. O arquivo recebido é validado antes de gravar, e formatos antigos continuam aceitos.'] },
+      { title: 'Sincronização P2P e pacote', level: 'complete', items: ['O pareamento peer-to-peer (P2P) usa WebRTC para transferir dados diretamente entre dois navegadores; não usa servidor de dados ou conta em nuvem.', 'Sem um serviço de sinalização, a oferta e a resposta precisam ser trocadas por QR Code ou cópia de texto, e os dispositivos devem estar na mesma rede local.', 'O pacote offline pode ser comprimido, exportado como arquivo único ou lido por QR quando couber.', 'Ao receber dados, escolha mesclar por IDs e timestamps ou substituir tudo. O estado atual recebe um backup local síncrono antes da gravação, e o pacote é validado pelo schema completo.', 'A mesclagem resolve conflitos pelo updatedAt, versão e exclusão mais recente; faça um backup externo antes de mudanças importantes.'] },
+      { title: 'JSON, lixeira e ações críticas', level: 'complete', items: ['O editor JSON é avançado: alterações podem invalidar regras ou vínculos.', 'A lixeira permite recuperar alguns itens excluídos conforme a ação disponível.', 'Limpar categorias, lançamentos ou todos os dados exige confirmações explícitas.'] },
+      { title: 'Tema e PWA', level: 'complete', items: ['Tema claro e escuro podem ser configurados por preferência e cores.', 'O PWA pode instalar o LuminaFin no dispositivo quando o navegador suportar.', 'Uma instalação não cria sincronização bancária ou em nuvem.'] }
     ]
   },
   {
     id: 'limitations',
+    level: 'complete',
     title: 'Observações',
     intro: 'Entender as limitações evita interpretações incorretas das projeções.',
     blocks: [
@@ -100,10 +117,23 @@ export const HELP_TOPICS = [
   }
 ];
 
-export function filterHelpTopics(topics, query) {
+export function getHelpTopicsForMode(topics, mode = 'complete') {
+  const visibleTopics = mode === 'essential'
+    ? topics.filter((topic) => topic.level === 'essential')
+    : topics;
+  return visibleTopics.map((topic) => ({
+    ...topic,
+    blocks: mode === 'essential'
+      ? topic.blocks.filter((block) => block.level !== 'complete')
+      : topic.blocks
+  }));
+}
+
+export function filterHelpTopics(topics, query, mode = 'complete') {
+  const modeTopics = getHelpTopicsForMode(topics, mode);
   const search = String(query || '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
-  if (!search) return topics;
-  return topics.filter((topic) => {
+  if (!search) return modeTopics;
+  return modeTopics.filter((topic) => {
     const text = [
       topic.title,
       topic.intro,

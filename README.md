@@ -31,32 +31,66 @@ Organizador financeiro pessoal executado no navegador. Os dados ficam no `localS
 
 O estado é persistido em `LuminaFin-v1`, com schema atual versão 5. A migração é executada automaticamente e preserva dados legados, incluindo saldos iniciais antigos, cenários e metas salvos em chaves separadas.
 
-Backups JSON permitem escolher os módulos incluídos; todos vêm selecionados por padrão. A restauração substitui somente os módulos marcados e valida o estado resultante, preservando outros módulos e seus vínculos. Antes de importar ou aplicar JSON, o estado atual é baixado como backup. Backups antigos sem metadados de módulos continuam sendo tratados como completos. Um lembrete local aparece se nunca foi feito backup, se ele tem 30 dias ou se houve alterações depois do último backup; pode ser adiado por 7 ou 30 dias.
+Backups JSON permitem escolher os módulos incluídos; todos vêm selecionados por padrão. O arquivo registra as seções exportadas. A restauração normaliza e migra backups antigos antes de validar o schema, substitui somente os módulos marcados e preserva os demais. Backups antigos sem metadados de módulos são tratados como completos.
+
+Antes de restaurar, aplicar JSON, substituir dados ou executar uma ação destrutiva, o LuminaFin exibe o impacto quando aplicável e grava sincronamente uma cópia integral do estado em `LuminaFin-v1-pre-destructive-backup` (a sincronização usa `LuminaFin-v1-pre-sync-backup`). A ação é cancelada se essa gravação falhar. Restaurações e redefinições críticas também oferecem o arquivo de backup para download. Cofrinhos com saldo ou histórico são arquivados, não removidos.
+
+A sincronização entre PC e celular funciona sem backend: usa pareamento WebRTC direto quando disponível ou pacote comprimido transferido por QR/arquivo. O pacote é validado antes da prévia. A mesclagem combina entidades por ID e timestamp; “Substituir tudo” mostra o comparativo por seção e mantém uma cópia local síncrona anterior à aplicação. Os dados permanecem nos navegadores dos dispositivos.
 
 ## Versão e publicação
 
-O workflow `.github/workflows/pages.yml` executa os testes, gera o site em `dist/` e publica no GitHub Pages em cada atualização de `main`/`master` ou release publicado. O build inclui `version.json` com a versão do `package.json`, o commit e a data do build; o rodapé atualiza esse valor quando há rede e mantém uma indicação local/offline como fallback. Para ativar a publicação, selecione **GitHub Actions** como fonte do GitHub Pages nas configurações do repositório.
+O workflow `.github/workflows/pages.yml` executa os testes, gera o site em `dist/` e publica no GitHub Pages em cada atualização de `main`/`master` ou release publicado. O build inclui `version.json` com versão, commit e data. O commit também identifica o cache do Service Worker, fazendo com que uma nova publicação gere uma instalação aguardando. Quando há um worker anterior controlando a página, aparece o aviso acessível “Nova versão do LuminaFin disponível”; a atualização só ativa após escolha do usuário e recarrega a página uma vez. O rodapé mantém fallback local/offline. Para ativar a publicação, selecione **GitHub Actions** como fonte do GitHub Pages nas configurações do repositório.
+
+## Arquitetura rápida
+
+Aplicação SPA sem framework e local-first: `index.html` contém a estrutura acessível; `style.css` concentra os estilos responsivos; `script.js` integra renderização, eventos, armazenamento e módulos. O estado financeiro validado é salvo no `localStorage`, sem conta ou API financeira.
+
+- `src/storage/schema.js`: schema, valores padrão e migração do estado persistido.
+- `src/core/finance.js`, `coffers.js`, `credit-cards.js`, `fixed-expenses.js` e `planning.js`: cálculos financeiros puros e regras de domínio.
+- `src/core/backup.js`, `device-sync.js`, `destructive-actions.js` e `state-preview.js`: exportação/restauração seletiva, pacotes/mesclagem, proteção por backup síncrono e comparativos antes de aplicar.
+- `src/core/month-close.js`, `missions.js`, `help.js` e `demo-data.js`: fechamento mensal, onboarding, ajuda e dados demonstrativos.
+- `src/ui/navigation.js`, `shortcuts.js` e `service-worker-updates.js`: navegação, atalhos e ciclo de atualização do PWA.
+- `sw.js`: precache de recursos locais, fallback offline, cache de runtime e ativação sob solicitação.
+- `scripts/build.mjs`: copia os módulos para `dist/`, gera `version.json` e incorpora versão/commit no nome do cache do Service Worker.
+
+Para desenvolver, sirva a raiz do repositório por HTTP. Para validar/publicar, `npm run build` gera a pasta `dist/`; o workflow do GitHub Pages publica essa pasta.
 
 ## Executar localmente
 
-Sirva a pasta por HTTP (módulos ES e Service Worker não funcionam corretamente ao abrir o arquivo diretamente). Por exemplo:
+Requer Node.js e npm. Instale as dependências e sirva a raiz por HTTP (módulos ES e Service Worker não funcionam ao abrir o arquivo diretamente):
 
 ```sh
+npm install
 python -m http.server 8000
 ```
 
 Abra `http://localhost:8000`.
 
-## Desenvolvimento e validação
-
-Requer Node.js e npm.
+Para testar a saída de produção localmente, gere `dist/` e sirva essa pasta:
 
 ```sh
-npm install
+npm run build
+python -m http.server 8000 --directory dist
+```
+
+## Desenvolvimento e validação
+
+```sh
 npm test
 npm run lint
 npm run check
 npm run build
+git diff --check
 ```
 
-O build gera os ícones PNG, os metadados `version.json` e copia a aplicação e seus módulos para `dist/`.
+O build gera os ícones PNG e os metadados `version.json`, e copia a aplicação e seus módulos para `dist/`.
+
+## Smoke Check pós-atualização
+
+Após uma publicação/atualização importante, execute manualmente estes passos numa cópia de teste dos dados:
+
+1. Abra o app online e offline; confirme que não há erros no console, que o rodapé mostra versão/commit e que uma nova publicação exibe o aviso do Service Worker. “Depois” dispensa o aviso; “Atualizar agora” ativa o worker aguardando e recarrega uma única vez.
+2. Importe um backup atual e um backup migrado contendo cofrinho, cartão e compra parcelada. Confira a prévia por seção, a cópia síncrona anterior à aplicação e a preservação dos dados após a restauração.
+3. Faça um aporte em cofrinho e confira que o disponível na conta diminui, o saldo guardado permanece visível e o patrimônio total é a soma correta.
+4. Registre uma compra no cartão e confira fatura atual/próxima; teste pagamento total e parcial e verifique saldo restante, limite liberado e lançamento de pagamento vinculado.
+5. Valide um pacote de sincronização, confira a prévia de mesclagem e substituição e cancele sem alterações. Confirme que uma ação destrutiva pede confirmação, salva backup antes da mudança e cancela a ação se o armazenamento do backup falhar.

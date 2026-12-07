@@ -4,6 +4,8 @@ import {
   buildCreditInstallmentSchedule,
   calculateCreditCardUsage,
   filterCreditInvoices,
+  getCreditInvoiceDisplayStatus,
+  getCreditInvoicePaymentHistory,
   getCreditInvoiceCycles,
   getCreditInvoiceMonth
 } from '../src/core/credit-cards.js';
@@ -122,5 +124,19 @@ describe('Cartões e faturas', () => {
     expect(calculatePeriodTotals(transactions, 2026, 11).expenseCents).toBe(2000);
     expect(calculateCategoryExpenseTotals(transactions, 2026, 11)).toBe(11000);
     expect(calculateUnsettledPeriodTotals(transactions, 2026, 11).pendingExpenseCents).toBe(0);
+  });
+
+  it('labels partial invoices and exposes linked account/coffer payments', () => {
+    expect(getCreditInvoiceDisplayStatus({ paidCents: 250, remainingCents: 750, status: 'closed' }))
+      .toEqual({ id: 'partial', label: 'Paga parcialmente' });
+    expect(getCreditInvoiceDisplayStatus({ paidCents: 1000, remainingCents: 0, status: 'paid' }))
+      .toEqual({ id: 'paid', label: 'Paga' });
+    expect(getCreditInvoicePaymentHistory('invoice-1', [
+      { id: 'account-payment', sourceType: 'creditInvoicePayment', creditInvoiceId: 'invoice-1', date: '2026-03-20', valueCents: 500, accountImpactCents: -500 },
+      { id: 'coffer-payment', sourceType: 'creditInvoicePayment', creditInvoiceId: 'invoice-1', date: '2026-03-21', valueCents: 250, cofferId: 'reserve' }
+    ], [{ id: 'reserve', name: 'Reserva' }])).toEqual([
+      { transactionId: 'account-payment', date: '2026-03-20', amountCents: 500, source: 'Saldo da conta' },
+      { transactionId: 'coffer-payment', date: '2026-03-21', amountCents: 250, source: 'Cofrinho: Reserva' }
+    ]);
   });
 });

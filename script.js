@@ -1,6 +1,5 @@
 import {
   calculatePeriodTotals,
-  calculateCategoryExpenseTotals,
   calculateDailyExpenseAverage,
   calculateSavingsRate,
   calculateFilteredOpeningBalance,
@@ -36,6 +35,8 @@ import {
   simulateCofferYield
 } from './src/core/coffers.js';
 import { closeMobileNavigation } from './src/ui/navigation.js';
+import { resolveAppShortcut } from './src/ui/shortcuts.js';
+import { setInterfaceMode, syncInterfaceMode } from './src/ui/interface-mode.js';
 import {
   applyInvoicePayment,
   buildCreditInstallmentSchedule,
@@ -43,7 +44,8 @@ import {
   filterCreditInvoices,
   getCreditInvoiceCycles,
   getCreditInvoiceDates,
-  getCreditInvoiceMonth,
+  getCreditInvoiceDisplayStatus,
+  getCreditInvoicePaymentHistory,
   summarizeCreditInvoice
 } from './src/core/credit-cards.js';
 import {
@@ -65,14 +67,25 @@ import {
 } from './src/core/device-sync.js';
 import qrcode from './node_modules/qrcode-generator/dist/qrcode.mjs';
 import { COFFER_PRESETS, TRANSACTION_PRESETS, GOAL_PRESETS } from './src/core/presets.js';
-import { filterHelpTopics, HELP_TOPICS } from './src/core/help.js';
+import { filterHelpTopics, getHelpTopicsForMode, HELP_TOPICS } from './src/core/help.js';
+import {
+  applyAppearance,
+  getAppearancePreset,
+  getDefaultAppearanceColors,
+  normalizeAppearanceSettings
+} from './src/core/appearance.js';
 import {
   BACKUP_SECTIONS,
   createSelectiveBackup,
-  getBackupReminder,
   getBackupSections,
-  restoreBackupSections
+  getBackupReminder,
+  prepareBackupRestore
 } from './src/core/backup.js';
+import { summarizeMonthClose } from './src/core/month-close.js';
+import { buildStateChangePreview, STATE_PREVIEW_LABELS } from './src/core/state-preview.js';
+import { applyAfterSynchronousBackup } from './src/core/destructive-actions.js';
+import { watchServiceWorkerUpdates } from './src/ui/service-worker-updates.js';
+import { hideAccessibleContainer, showAccessibleContainer } from './src/ui/focus-management.js';
 import { formatAppVersion } from './src/core/version.js';
 import { createDemoState } from './src/core/demo-data.js';
 import {
@@ -95,7 +108,14 @@ const defaultSettings = {
     background: '#0b1120',
     header: '#111827',
     card: '#111827',
-    accent: '#38bdf8'
+    accent: '#38bdf8',
+    text: '#edf3fa',
+    border: '#9db1c8'
+  },
+  appearance: {
+    density: 'comfortable',
+    radiusScale: 1,
+    fontScale: 1
   }
 };
 
@@ -154,24 +174,38 @@ const charts = {
 const labelsMonths = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 let deferredInstallPrompt = null;
 let activeModalTrigger = null;
+let activeMissionsTrigger = null;
 let activeSyncSession = null;
+let activeServiceWorkerUpdate = null;
 let pendingSyncState = null;
+let pendingStateChange = null;
 let syncCameraStream = null;
 let syncCameraFrame = 0;
 let syncScanTargetId = '';
 
 function registerServiceWorker() {
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js')
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
       .then((registration) => {
         showToast('Service Worker registrado. Offline suportado.', 'success');
-        registration.addEventListener('updatefound', () => {
-          const worker = registration.installing;
-          worker?.addEventListener('statechange', () => {
-            if (worker.state === 'installed' && navigator.serviceWorker.controller) {
-              showToast('Nova versão disponível. Atualize o aplicativo.', 'info');
-            }
-          });
+        activeServiceWorkerUpdate?.destroy();
+        activeServiceWorkerUpdate = watchServiceWorkerUpdates({
+          serviceWorker: navigator.serviceWorker,
+          registration,
+          onUpdateAvailable: () => {
+            const banner = document.getElementById('serviceWorkerUpdateBanner');
+            if (banner) banner.hidden = false;
+          }
+        });
+        document.getElementById('activateServiceWorkerUpdate')?.addEventListener('click', () => {
+          if (!activeServiceWorkerUpdate?.activateWaitingWorker()) {
+            showToast('A atualização não está mais disponível. Tente novamente em instantes.', 'warning');
+          }
+        });
+        document.getElementById('dismissServiceWorkerUpdate')?.addEventListener('click', () => {
+          activeServiceWorkerUpdate?.dismiss();
+          const banner = document.getElementById('serviceWorkerUpdateBanner');
+          if (banner) banner.hidden = true;
         });
       })
       .catch((error) => showToast(`Falha no Service Worker: ${error.message}`, 'error'));
@@ -759,15 +793,22 @@ function restoreTrashItem(trashId) {
 }
 
 function emptyTrash() {
+  const deletedCount = state.deletedItems.length;
+  if (deletedCount === 0) {
+    showToast('A lixeira já está vazia.', 'info');
+    return;
+  }
   showDangerConfirmModal(
     'Esvaziar lixeira',
-    'Deseja esvaziar permanentemente a lixeira?',
+    `Serão removidos permanentemente ${deletedCount} item(ns) da lixeira. Um backup local será salvo antes da exclusão.`,
     'ESVAZIAR',
     () => {
-      state.deletedItems = [];
-      saveState();
-      renderTrashStatus();
-      showToast('Lixeira esvaziada permanentemente.', 'success');
+      runProtectedDestructiveAction(() => {
+        state.deletedItems = [];
+        saveState();
+        renderTrashStatus();
+        showToast('Lixeira esvaziada permanentemente.', 'success');
+      }, { download: false });
     }
   );
 }
@@ -850,11 +891,11 @@ function openModal(modalId, titleId, titleText) {
 
 function activateModal(modal) {
   activeModalTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  showAccessibleContainer(modal);
   modal.classList.add('active');
   modal.setAttribute('tabindex', '-1');
   modal.setAttribute('role', 'dialog');
   modal.setAttribute('aria-modal', 'true');
-  modal.setAttribute('aria-hidden', 'false');
   const title = modal.querySelector('h2, h3, h4');
   if (title) {
     if (!title.id) title.id = `${modal.id || 'modal'}Title`;
@@ -1886,9 +1927,10 @@ function openMissionsDrawer() {
   const drawer = document.getElementById('missionsDrawer');
   const button = document.getElementById('missionsFloatButton');
   if (!drawer) return;
+  activeMissionsTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : button;
   if (state.missions) state.missions.minimized = false;
   drawer.classList.add('open');
-  drawer.setAttribute('aria-hidden', 'false');
+  showAccessibleContainer(drawer);
   button?.setAttribute('aria-expanded', 'true');
   saveState();
 }
@@ -1897,9 +1939,14 @@ function closeMissionsDrawer() {
   const drawer = document.getElementById('missionsDrawer');
   const button = document.getElementById('missionsFloatButton');
   if (!drawer) return;
+  const trigger = state.missions?.dismissed ? null : activeMissionsTrigger || button;
+  hideAccessibleContainer(drawer, {
+    trigger,
+    fallback: document.getElementById('pageTitle')
+  });
   drawer.classList.remove('open');
-  drawer.setAttribute('aria-hidden', 'true');
   button?.setAttribute('aria-expanded', 'false');
+  activeMissionsTrigger = null;
 }
 
 function markMissionAndSave(id) {
@@ -1994,34 +2041,37 @@ function loadState() {
 
 function applyTheme() {
   const root = document.documentElement;
-  root.style.setProperty('--bg', state.settings.colors.background);
-  root.style.setProperty('--surface', state.settings.colors.header);
-  root.style.setProperty('--surface-strong', state.settings.colors.card);
-  root.style.setProperty('--accent', state.settings.colors.accent);
-  root.style.setProperty('--accent-strong', shadeColor(state.settings.colors.accent, -12));
   document.body.classList.toggle('theme-light', state.settings.themeMode === 'light');
   document.body.classList.toggle('theme-dark', state.settings.themeMode === 'dark');
-  const essentialMode = state.settings.interfaceMode !== 'complete';
-  document.body.classList.toggle('interface-essential', essentialMode);
-  document.querySelectorAll('[data-interface-mode]').forEach((button) => {
-    button.setAttribute('aria-pressed', String(button.dataset.interfaceMode === (essentialMode ? 'essential' : 'complete')));
+  state.settings = normalizeAppearanceSettings(state.settings);
+  applyAppearance(state.settings, root, document.body);
+  syncInterfaceMode(state.settings, document.body);
+  const colorControls = {
+    background: dom.themeBg,
+    header: dom.themeHeader,
+    card: dom.themeCard,
+    accent: dom.themeAccent,
+    text: dom.themeText,
+    border: dom.themeBorder
+  };
+  Object.entries(colorControls).forEach(([key, control]) => {
+    if (control) control.value = state.settings.colors[key];
   });
-  dom.themeBg.value = state.settings.colors.background;
-  dom.themeHeader.value = state.settings.colors.header;
-  dom.themeCard.value = state.settings.colors.card;
-  dom.themeAccent.value = state.settings.colors.accent;
-  dom.themeToggle.checked = state.settings.themeMode === 'dark';
+  if (dom.appearanceDensity) dom.appearanceDensity.value = state.settings.appearance.density;
+  if (dom.appearanceRadius) dom.appearanceRadius.value = String(state.settings.appearance.radiusScale);
+  if (dom.appearanceFontScale) dom.appearanceFontScale.value = String(state.settings.appearance.fontScale);
+  updateAppearanceRangeLabels();
+  if (dom.themeToggle) dom.themeToggle.checked = state.settings.themeMode === 'dark';
 }
 
-function shadeColor(color, percent) {
-  const f = parseInt(color.slice(1), 16);
-  const t = percent < 0 ? 0 : 255;
-  const p = Math.abs(percent) / 100;
-  const R = f >> 16;
-  const G = (f >> 8) & 0x00ff;
-  const B = f & 0x0000ff;
-  const newColor = '#' + (0x1000000 + (Math.round((t - R) * p) + R) * 0x10000 + (Math.round((t - G) * p) + G) * 0x100 + (Math.round((t - B) * p) + B)).toString(16).slice(1);
-  return newColor;
+function updateAppearanceRangeLabels() {
+  if (dom.appearanceRadiusValue && dom.appearanceRadius) {
+    const scale = Number(dom.appearanceRadius.value);
+    dom.appearanceRadiusValue.textContent = scale === 1 ? 'Padrão' : `${Math.round(scale * 100)}%`;
+  }
+  if (dom.appearanceFontScaleValue && dom.appearanceFontScale) {
+    dom.appearanceFontScaleValue.textContent = `${Math.round(Number(dom.appearanceFontScale.value) * 100)}%`;
+  }
 }
 
 function showToast(message, type = 'success') {
@@ -2114,17 +2164,38 @@ function selectedBackupSections() {
   return selected;
 }
 
-function performAutomaticBackup() {
+function performAutomaticBackup({
+  backupKey = `${STORAGE_KEY}-pre-destructive-backup`,
+  download = true
+} = {}) {
   try {
     const snapshot = JSON.parse(JSON.stringify(state));
     const backup = createSelectiveBackup(snapshot, BACKUP_SECTIONS.map(({ id }) => id));
-    downloadBackupSnapshot(backup, `LuminaFin-auto-backup-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.json`);
+    applyAfterSynchronousBackup(window.localStorage, backupKey, backup, () => {
+      if (download) {
+        downloadBackupSnapshot(
+          backup,
+          `LuminaFin-auto-backup-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.json`
+        );
+      }
+    });
     showToast('Backup automático do estado anterior realizado.', 'success');
+    return backup;
   } catch (error) {
     console.error('Falha ao criar backup automático:', error);
     showToast('Não foi possível criar o backup automático. A ação foi cancelada.', 'error');
     throw error;
   }
+}
+
+function runProtectedDestructiveAction(action, options = {}) {
+  try {
+    performAutomaticBackup(options);
+  } catch {
+    return false;
+  }
+  action();
+  return true;
 }
 
 function downloadBackupSnapshot(snapshot, filename) {
@@ -2352,11 +2423,20 @@ function init() {
     longTermProjectionResult: document.getElementById('longTermProjectionResult'),
     chartLongTermProjection: document.getElementById('chartLongTermProjection'),
     limitTableBody: document.querySelector('#limitTable tbody'),
+    categoryBudgetYear: document.getElementById('categoryBudgetYear'),
+    categoryBudgetMonth: document.getElementById('categoryBudgetMonth'),
     rawDataEditor: document.getElementById('rawDataEditor'),
     themeBg: document.getElementById('themeBg'),
     themeHeader: document.getElementById('themeHeader'),
     themeCard: document.getElementById('themeCard'),
     themeAccent: document.getElementById('themeAccent'),
+    themeText: document.getElementById('themeText'),
+    themeBorder: document.getElementById('themeBorder'),
+    appearanceDensity: document.getElementById('appearanceDensity'),
+    appearanceRadius: document.getElementById('appearanceRadius'),
+    appearanceRadiusValue: document.getElementById('appearanceRadiusValue'),
+    appearanceFontScale: document.getElementById('appearanceFontScale'),
+    appearanceFontScaleValue: document.getElementById('appearanceFontScaleValue'),
     themeToggle: document.getElementById('themeToggle'),
     toastContainer: document.getElementById('toastContainer'),
     fixedCategory: document.getElementById('fixedCategory'),
@@ -2408,6 +2488,9 @@ function init() {
   };
 
   loadState();
+  document.querySelectorAll('.modal:not(.active)').forEach((modal) => { modal.inert = true; });
+  const missionsDrawer = document.getElementById('missionsDrawer');
+  if (missionsDrawer) missionsDrawer.inert = true;
   applyTheme();
   buildNavigation();
   initializeChapterTabs();
@@ -2462,13 +2545,15 @@ function buildNavigation() {
 
     if (target === 'dashboard') renderDashboard();
     else if (target === 'transactions') renderTransactionTable();
-    else if (target === 'categories') renderCategoryTable();
+    else if (target === 'categories') {
+      renderCategoryTable();
+      renderLimitsTable();
+    }
     else if (target === 'fixed') renderFixedTable();
     else if (target === 'reports') renderReportPage();
     else if (target === 'help') renderHelpPage();
     else if (target === 'coffers') renderCoffers();
     else if (target === 'creditCards') renderCreditCards();
-    else if (target === 'admin') renderLimitsTable();
     closeMobileMenu();
   };
   dom.navLinks.forEach((button) => {
@@ -2544,14 +2629,16 @@ function initializeChapterTabs() {
 
 function populateSelects() {
   // Get unique years that have transactions
-  const yearsWithData = Array.from(new Set(
+  const yearsWithData = Array.from(new Set([
     state.transactions.map((item) => normalizeDate(item.date)?.getFullYear()).filter(Number.isInteger)
-  )).sort((a, b) => a - b);
+  ].flat().concat(new Date().getFullYear()))).sort((a, b) => a - b);
 
   // Clear existing options
   dom.dashboardYear.innerHTML = '';
   dom.transactionYear.innerHTML = '';
   dom.reportYear.innerHTML = '';
+  if (dom.categoryBudgetYear) dom.categoryBudgetYear.innerHTML = '';
+  if (dom.categoryBudgetMonth) dom.categoryBudgetMonth.innerHTML = '';
 
   // Add "All years" option
   const allYearsOption = document.createElement('option');
@@ -2560,6 +2647,7 @@ function populateSelects() {
   dom.dashboardYear.append(allYearsOption.cloneNode(true));
   dom.transactionYear.append(allYearsOption.cloneNode(true));
   dom.reportYear.append(allYearsOption.cloneNode(true));
+  if (dom.categoryBudgetYear) dom.categoryBudgetYear.append(allYearsOption.cloneNode(true));
 
   // Add years with data
   yearsWithData.forEach((year) => {
@@ -2569,11 +2657,24 @@ function populateSelects() {
     dom.dashboardYear.append(option.cloneNode(true));
     dom.transactionYear.append(option.cloneNode(true));
     dom.reportYear.append(option.cloneNode(true));
+    if (dom.categoryBudgetYear) dom.categoryBudgetYear.append(option.cloneNode(true));
   });
 
   // Populate months - will be updated when year changes
   updateMonthSelectsForYear(dom.dashboardYear, dom.dashboardMonth);
   updateMonthSelectsForYear(dom.transactionYear, dom.transactionMonth);
+  if (dom.categoryBudgetMonth) {
+    const allMonthsOption = document.createElement('option');
+    allMonthsOption.value = 'all';
+    allMonthsOption.textContent = 'Todos os meses';
+    dom.categoryBudgetMonth.append(allMonthsOption);
+    labelsMonths.forEach((month, index) => {
+      const option = document.createElement('option');
+      option.value = String(index + 1);
+      option.textContent = month;
+      dom.categoryBudgetMonth.append(option);
+    });
+  }
 
   // Set current values
   dom.dashboardYear.value = state.filters.year;
@@ -2581,6 +2682,8 @@ function populateSelects() {
   dom.transactionYear.value = state.filters.year;
   dom.transactionMonth.value = state.filters.month;
   dom.reportYear.value = state.reportYear;
+  if (dom.categoryBudgetYear) dom.categoryBudgetYear.value = String(new Date().getFullYear());
+  if (dom.categoryBudgetMonth) dom.categoryBudgetMonth.value = String(new Date().getMonth() + 1);
 
   rebuildCategoryDropdowns();
   rebuildCofferSelect();
@@ -3237,7 +3340,6 @@ function populateCofferSettingsForm() {
 function saveCofferSettings(event) {
   event.preventDefault();
   const numeric = (id) => Number(document.getElementById(id)?.value);
-  const money = (id) => toCents(numeric(id));
   const percentBps = (id) => Math.round(numeric(id) * 100);
   const rules = {
     ...state.cofferSettings,
@@ -3467,6 +3569,37 @@ function getCreditInvoiceSummary(invoice) {
   return summarizeCreditInvoice(invoice, state.creditInstallments, dateKey(new Date()));
 }
 
+function renderInvoicePaymentHistory(invoice) {
+  if (!invoice) return '';
+  const history = getCreditInvoicePaymentHistory(invoice.id, state.transactions, state.coffers);
+  if (history.length === 0) {
+    return invoice.paidCents > 0
+      ? '<p class="invoice-history-empty">Há valor pago registrado sem lançamento de pagamento vinculado.</p>'
+      : '';
+  }
+  return `<details class="invoice-payment-history">
+    <summary>Histórico de pagamentos (${history.length})</summary>
+    <ul>${history.map((payment) => `<li>
+      <span>${sanitizeHtml(payment.date)} · ${sanitizeHtml(payment.source)}</span>
+      <strong>${formatCurrencyFromCents(payment.amountCents)}</strong>
+      <button type="button" class="secondary-button small" data-action="edit" data-id="${sanitizeHtml(payment.transactionId)}">Ver lançamento</button>
+    </li>`).join('')}</ul>
+  </details>`;
+}
+
+function renderInvoiceBalancePanel(invoice, summary) {
+  const displayStatus = getCreditInvoiceDisplayStatus(summary);
+  const progress = summary.totalCents > 0
+    ? Math.max(0, Math.min(100, Math.round(summary.paidCents / summary.totalCents * 100)))
+    : 0;
+  return `<div class="invoice-balance-panel">
+    <div><span>Total ${formatCurrencyFromCents(summary.totalCents)}</span><span>Pago ${formatCurrencyFromCents(summary.paidCents)}</span><span>Falta ${formatCurrencyFromCents(summary.remainingCents)}</span></div>
+    <progress max="100" value="${progress}" aria-label="${progress}% da fatura paga">${progress}%</progress>
+    <span class="invoice-status invoice-status--${displayStatus.id}">${displayStatus.label}</span>
+    ${renderInvoicePaymentHistory(invoice)}
+  </div>`;
+}
+
 function renderCreditCards() {
   if (!dom.creditCardList) return;
   const cards = state.creditCards || [];
@@ -3509,7 +3642,7 @@ function renderCreditCards() {
         <p>Limite total: ${formatCurrencyFromCents(limitCents)} · fecha dia ${card.closingDay} · vence dia ${card.dueDay}</p>
         <div class="credit-cycle-card">
           <div class="credit-cycle-summary">
-            <div><span>Fatura atual · ${sanitizeHtml(cycles.current.invoiceMonth)}</span><strong>${formatCurrencyFromCents(cycles.current.totalCents)}</strong><small>Fecha ${sanitizeHtml(cycles.current.closingDate)} · vence ${sanitizeHtml(cycles.current.dueDate)}</small></div>
+            <div><span>Fatura atual · ${sanitizeHtml(cycles.current.invoiceMonth)}</span><strong>${formatCurrencyFromCents(currentSummary?.totalCents ?? cycles.current.totalCents)}</strong><small>Fecha ${sanitizeHtml(cycles.current.closingDate)} · vence ${sanitizeHtml(cycles.current.dueDate)}</small>${renderInvoiceBalancePanel(currentInvoice, currentSummary || { totalCents: cycles.current.totalCents, paidCents: 0, remainingCents: cycles.current.totalCents, status: 'open' })}</div>
             ${currentInvoice && currentSummary?.remainingCents > 0
               ? `<div class="invoice-payment-actions"><button type="button" class="primary-button small" data-action="pay-credit-invoice" data-mode="full" data-id="${sanitizeHtml(currentInvoice.id)}">Pagar completa</button><button type="button" class="secondary-button small" data-action="pay-credit-invoice" data-mode="partial" data-id="${sanitizeHtml(currentInvoice.id)}">Pagar parcial</button></div>`
               : ''}
@@ -3538,15 +3671,15 @@ function renderCreditCards() {
   dom.creditInvoiceList.innerHTML = sortedInvoices.map((invoice) => {
     const card = cards.find((item) => item.id === invoice.cardId);
     const items = state.creditInstallments.filter((item) => item.invoiceId === invoice.id);
-    const statusLabel = invoice.status === 'paid' ? 'Paga' : invoice.status === 'closed' ? 'Fechada' : 'Aberta';
+    const displayStatus = getCreditInvoiceDisplayStatus(invoice);
     const lines = items.map((item) => {
       const purchase = state.transactions.find((transaction) => transaction.id === item.purchaseId);
-      return `<li><span>${sanitizeHtml(creditPurchaseLabel(purchase))} · ${item.installmentNumber}/${item.installmentCount}</span><strong>${formatCurrencyFromCents(item.amountCents - item.paidCents)}</strong></li>`;
+      return `<li><span>${sanitizeHtml(creditPurchaseLabel(purchase))} · ${item.installmentNumber}/${item.installmentCount} · Pago ${formatCurrencyFromCents(item.paidCents)}</span><strong>Falta ${formatCurrencyFromCents(item.amountCents - item.paidCents)}</strong></li>`;
     }).join('');
     return `<article class="credit-invoice-item">
-      <header><div><h4>${sanitizeHtml(card?.name || 'Cartão removido')} · ${sanitizeHtml(invoice.invoiceMonth)}</h4><p>Fechamento ${sanitizeHtml(invoice.closingDate)} · vencimento ${sanitizeHtml(invoice.dueDate)}</p></div><span class="invoice-status invoice-status--${invoice.status}">${statusLabel}</span></header>
+      <header><div><h4>${sanitizeHtml(card?.name || 'Cartão removido')} · ${sanitizeHtml(invoice.invoiceMonth)}</h4><p>Fechamento ${sanitizeHtml(invoice.closingDate)} · vencimento ${sanitizeHtml(invoice.dueDate)}</p></div><span class="invoice-status invoice-status--${displayStatus.id}">${displayStatus.label}</span></header>
       <ul>${lines}</ul>
-      <div class="credit-invoice-total"><span>${invoice.paidCents ? `Pago ${formatCurrencyFromCents(invoice.paidCents)} · saldo restante` : 'Total da fatura'}</span><strong>${formatCurrencyFromCents(invoice.remainingCents)}</strong></div>
+      ${renderInvoiceBalancePanel(invoice, invoice)}
       ${invoice.remainingCents > 0 ? `<div class="invoice-payment-actions"><button type="button" class="primary-button" data-action="pay-credit-invoice" data-mode="full" data-id="${sanitizeHtml(invoice.id)}">Pagar fatura completa</button><button type="button" class="secondary-button" data-action="pay-credit-invoice" data-mode="partial" data-id="${sanitizeHtml(invoice.id)}">Pagamento parcial</button></div>` : ''}
     </article>`;
   }).join('');
@@ -4207,25 +4340,29 @@ function simulateAndRecordCofferYield(cofferId) {
 function deleteCoffer(cofferId) {
   const coffer = state.coffers.find((item) => item.id === cofferId);
   if (!coffer) return;
+  const balance = calculateCofferBalance(coffer, state.transactions);
   const hasLedger = state.transactions.some((item) => item.cofferId === cofferId);
+  const mustArchive = balance.totalCents > 0 || hasLedger;
   showDangerConfirmModal(
-    hasLedger ? 'Arquivar cofrinho' : 'Excluir cofrinho',
-    hasLedger
-      ? 'Este cofrinho possui lançamentos vinculados. Ele será desativado para preservar o histórico.'
-      : 'Este cofrinho será movido para a lixeira.',
-    hasLedger ? 'ARQUIVAR' : 'EXCLUIR',
+    mustArchive ? 'Arquivar cofrinho' : 'Excluir cofrinho',
+    mustArchive
+      ? `Este cofrinho tem ${formatCurrencyFromCents(balance.totalCents)} guardados (principal: ${formatCurrencyFromCents(balance.principalCents)}; rendimento: ${formatCurrencyFromCents(balance.yieldCents)}). Ele será desativado para preservar o saldo e o histórico. Um backup local será salvo antes da alteração.`
+      : 'Este cofrinho sem saldo será movido para a lixeira. Um backup local será salvo antes da alteração.',
+    mustArchive ? 'ARQUIVAR' : 'EXCLUIR',
     () => {
-      if (hasLedger) {
-        coffer.active = false;
-        coffer.updatedAt = new Date().toISOString();
-        coffer.version = (coffer.version || 1) + 1;
-      } else {
-        trashBin.moveToTrash('coffer', coffer);
-        state.coffers = state.coffers.filter((item) => item.id !== cofferId);
-      }
-      saveState();
-      renderAllUI({ coffers: true, transactions: true, dashboard: true, reports: true, editor: true, trash: true });
-      showToast(hasLedger ? 'Cofrinho arquivado; histórico preservado.' : 'Cofrinho movido para a lixeira.', 'success');
+      runProtectedDestructiveAction(() => {
+        if (mustArchive) {
+          coffer.active = false;
+          coffer.updatedAt = new Date().toISOString();
+          coffer.version = (coffer.version || 1) + 1;
+        } else {
+          trashBin.moveToTrash('coffer', coffer);
+          state.coffers = state.coffers.filter((item) => item.id !== cofferId);
+        }
+        saveState();
+        renderAllUI({ coffers: true, transactions: true, dashboard: true, reports: true, editor: true, trash: true });
+        showToast(mustArchive ? 'Cofrinho arquivado; saldo e histórico preservados.' : 'Cofrinho movido para a lixeira.', 'success');
+      }, { download: false });
     }
   );
 }
@@ -4291,10 +4428,14 @@ function renderReportSummary(year) {
   `;
 }
 
-function renderHelpPage() {
+function renderHelpPage({ query = '', selectedTopicId = null } = {}) {
   const container = document.getElementById('helpContent');
   if (!container) return;
 
+  const visibleTopics = getHelpTopicsForMode(HELP_TOPICS, state.settings.interfaceMode);
+  const initialTopicId = visibleTopics.some((topic) => topic.id === selectedTopicId)
+    ? selectedTopicId
+    : visibleTopics[0]?.id;
   container.replaceChildren();
   container.className = 'help-guide';
   const searchLabel = document.createElement('label');
@@ -4322,7 +4463,8 @@ function renderHelpPage() {
   panel.setAttribute('role', 'tabpanel');
 
   const renderTopic = (topicId) => {
-    const topic = HELP_TOPICS.find((item) => item.id === topicId) || HELP_TOPICS[0];
+    const topic = visibleTopics.find((item) => item.id === topicId) || visibleTopics[0];
+    if (!topic) return;
     panel.replaceChildren();
 
     const heading = document.createElement('h4');
@@ -4359,7 +4501,7 @@ function renderHelpPage() {
   };
 
   const renderSearchResults = (query) => {
-    const matches = filterHelpTopics(HELP_TOPICS, query);
+    const matches = filterHelpTopics(HELP_TOPICS, query, state.settings.interfaceMode);
     const normalize = (value) => String(value).normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
     const normalizedQuery = normalize(query);
@@ -4407,7 +4549,7 @@ function renderHelpPage() {
     });
   };
 
-  HELP_TOPICS.forEach((topic, index) => {
+  visibleTopics.forEach((topic, index) => {
     const tab = document.createElement('button');
     tab.type = 'button';
     tab.className = `chapter-tab${index === 0 ? ' active' : ''}`;
@@ -4420,16 +4562,24 @@ function renderHelpPage() {
   });
 
   container.append(searchLabel, searchStatus, tabs, panel);
+  search.value = query;
   search.addEventListener('input', () => {
     const query = search.value.trim();
     if (query) renderSearchResults(query);
     else {
       tabs.hidden = false;
       searchStatus.textContent = '';
-      renderTopic(HELP_TOPICS[0].id);
+      renderTopic(initialTopicId);
     }
   });
-  renderTopic(HELP_TOPICS[0].id);
+  if (query) renderSearchResults(query);
+  else renderTopic(initialTopicId);
+}
+
+function refreshHelpPageForInterfaceMode() {
+  const search = document.getElementById('helpSearch');
+  const activeTopic = document.querySelector('[data-help-tab].active')?.dataset.helpTab;
+  renderHelpPage({ query: search?.value || '', selectedTopicId: activeTopic });
 }
 
 function renderProjections(year) {
@@ -4624,8 +4774,13 @@ function renderHeatmap(year) {
 }
 
 function renderLimitsTable() {
-  const filterYear = state.filters.year === 'all' ? null : Number(state.filters.year);
-  const filterMonth = state.filters.month === 'all' ? null : Number(state.filters.month);
+  if (!dom.limitTableBody) return;
+  const filterYear = dom.categoryBudgetYear?.value === 'all'
+    ? null
+    : Number(dom.categoryBudgetYear?.value || new Date().getFullYear());
+  const filterMonth = dom.categoryBudgetMonth?.value === 'all'
+    ? null
+    : Number(dom.categoryBudgetMonth?.value || new Date().getMonth() + 1);
 
   dom.limitTableBody.innerHTML = state.categories.map((category) => {
     const monthlySpentCents = state.transactions
@@ -4649,12 +4804,68 @@ function updateRawEditor() {
   dom.rawDataEditor.value = JSON.stringify(state, null, 2);
 }
 
+function openStateChangePreview({ title, mode, sections, candidate, onApply, confirmLabel }) {
+  const modal = document.getElementById('stateChangePreviewModal');
+  const labels = new Map(BACKUP_SECTIONS.map((section) => [section.id, section.label]));
+  const preview = buildStateChangePreview(state, candidate, { mode, sections });
+  pendingStateChange = { onApply };
+  document.getElementById('stateChangePreviewTitle').textContent = title;
+  document.getElementById('stateChangePreviewMode').textContent = STATE_PREVIEW_LABELS[mode] || '';
+  document.getElementById('stateChangePreviewSections').textContent =
+    `Seções no pacote: ${sections.map((section) => labels.get(section) || section).join(' · ')}`;
+  document.getElementById('stateChangePreviewSummary').innerHTML = preview.rows.map((row) => `
+    <div class="state-change-preview-row">
+      <strong>${sanitizeHtml(row.label)}</strong>
+      <span>${row.before} antes → ${row.after} depois</span>
+      <small>Novos ${row.added} · atualizados ${row.updated} · removidos ${row.removed}</small>
+    </div>
+  `).join('') || '<p>Nenhuma seção selecionada para comparar.</p>';
+  document.getElementById('confirmStateChangePreview').textContent = confirmLabel;
+  activateModal(modal);
+}
+
+function dismissStateChangePreview() {
+  const modal = document.getElementById('stateChangePreviewModal');
+  hideAccessibleContainer(modal, {
+    trigger: activeModalTrigger,
+    fallback: document.getElementById('pageTitle')
+  });
+  modal?.classList.remove('active');
+  modal?.setAttribute('aria-modal', 'false');
+  pendingStateChange = null;
+  activeModalTrigger = null;
+}
+
+function confirmStateChangePreview() {
+  const pending = pendingStateChange;
+  if (!pending) return;
+  pendingStateChange = null;
+  try {
+    pending.onApply();
+  } catch (error) {
+    console.error('Falha ao aplicar alterações confirmadas:', error);
+    showToast(`Alterações não aplicadas: ${error.message}`, 'error');
+  }
+}
+
+function refreshAfterRestore() {
+  calcCache.clear();
+  saveState();
+  applyTheme();
+  populateSelects();
+  rebuildCategoryDropdowns();
+  renderAllUI();
+  renderTrashStatus();
+  renderMissionsWidget();
+  updateRawEditor();
+}
+
 function handleBackupImport(event) {
   const file = event.target.files[0];
   if (!file) return;
   
   // PHASE 2: Validar arquivo
-  if (!file.name.endsWith('.json')) {
+  if (!file.name.toLowerCase().endsWith('.json')) {
     showToast('Arquivo deve ser um JSON (.json).', 'error');
     event.target.value = '';
     return;
@@ -4670,34 +4881,24 @@ function handleBackupImport(event) {
   reader.onload = () => {
     try {
       const parsed = JSON.parse(reader.result);
-      if (!parsed || typeof parsed !== 'object') throw new Error('Formato inválido');
-      const importedState = migrateState(parsed.state || parsed);
-      const importedIssues = validateStateShape(importedState);
-      if (importedIssues.length > 0) throw new Error(importedIssues.slice(0, 3).join('; '));
       const availableSections = getBackupSections(parsed);
-      const sectionsToRestore = selectedBackupSections()
-        .filter((section) => availableSections.includes(section));
-      if (sectionsToRestore.length === 0) {
-        throw new Error('Nenhuma das seções selecionadas está presente neste backup.');
-      }
-      const candidate = migrateState(restoreBackupSections(state, importedState, sectionsToRestore));
-      const issues = validateStateShape(candidate);
-      if (issues.length > 0) throw new Error(issues.slice(0, 3).join('; '));
-      performAutomaticBackup();
-      state = candidate;
-      
-      calcCache.clear();
-      saveState();
-      applyTheme();
-      populateSelects();
-      renderDashboard();
-      renderTransactionTable();
-      renderCategoryTable();
-      renderFixedTable();
-      renderReportPage();
-      renderLimitsTable();
-      updateRawEditor();
-      showToast('Backup importado com sucesso.', 'success');
+      const sections = selectedBackupSections().filter((section) => availableSections.includes(section));
+      const candidate = prepareBackupRestore(state, parsed, sections);
+      openStateChangePreview({
+        title: 'Prévia da restauração',
+        mode: 'replace-selected',
+        sections,
+        candidate,
+        confirmLabel: 'Criar backup e restaurar',
+        onApply: () => {
+          performAutomaticBackup();
+          state = candidate;
+          closeModals();
+          refreshAfterRestore();
+          document.getElementById('importBackupButton')?.focus();
+          showToast('Backup importado com sucesso.', 'success');
+        }
+      });
     } catch (error) {
       console.error(error);
       showToast(`Erro ao importar backup: ${error.message}`, 'error');
@@ -4862,26 +5063,34 @@ function applyDeviceSync(mode) {
     const issues = validateStateShape(nextState);
     if (issues.length) throw new TypeError(issues.slice(0, 5).join('; '));
 
-    const backupKey = `${STORAGE_KEY}-pre-sync-backup`;
-    const backupValue = JSON.stringify({
-      schemaVersion: SCHEMA_VERSION,
-      backupVersion: 3,
-      exportedAt: new Date().toISOString(),
-      state
+    const sections = BACKUP_SECTIONS.map(({ id }) => id);
+    openStateChangePreview({
+      title: 'Prévia da sincronização',
+      mode,
+      sections,
+      candidate: nextState,
+      confirmLabel: mode === 'merge' ? 'Criar backup e mesclar' : 'Criar backup e substituir',
+      onApply: () => {
+        performAutomaticBackup({
+          backupKey: `${STORAGE_KEY}-pre-sync-backup`,
+          download: false
+        });
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
+        state = nextState;
+        pendingSyncState = null;
+        calcCache.clear();
+        applyTheme();
+        populateSelects();
+        renderAllUI();
+        updateRawEditor();
+        closeModals();
+        document.getElementById('pageTitle')?.focus();
+        showToast(
+          mode === 'merge' ? 'Sincronização mesclada com backup local.' : 'Dados substituídos com backup local.',
+          'success'
+        );
+      }
     });
-    window.localStorage.setItem(backupKey, backupValue);
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
-    state = nextState;
-    pendingSyncState = null;
-    calcCache.clear();
-    applyTheme();
-    populateSelects();
-    renderAllUI();
-    updateRawEditor();
-    updateSyncStatus(mode === 'merge'
-      ? 'Mesclagem concluída. O backup local anterior foi salvo antes da gravação.'
-      : 'Substituição concluída. O backup local anterior foi salvo antes da gravação.');
-    showToast('Sincronização concluída com backup local.', 'success');
   } catch (error) {
     console.error('Falha ao aplicar sincronização:', error);
     updateSyncStatus(`Sincronização cancelada: ${error.message}`, true);
@@ -5044,7 +5253,36 @@ function closeMobileMenu() {
   }
 }
 
+function handleKeyboardShortcuts(event) {
+  const isDesktop = window.matchMedia?.('(pointer: fine)').matches === true;
+  const action = resolveAppShortcut(event, isDesktop);
+  if (action === 'escape') {
+    if (document.getElementById('stateChangePreviewModal')?.classList.contains('active')) {
+      dismissStateChangePreview();
+    } else if (document.querySelector('.modal.active')) closeModals();
+    else {
+      closeMobileMenu();
+      closeMissionsDrawer();
+    }
+    return;
+  }
+  if (!action || document.querySelector('.modal.active')) return;
+  if (action === 'new-transaction') {
+    event.preventDefault();
+    openTransactionModal();
+  } else if (action === 'pocket-check') {
+    event.preventDefault();
+    document.getElementById('openPurchaseChecker')?.click();
+  }
+}
+
 function attachEventListeners() {
+  document.addEventListener('keydown', handleKeyboardShortcuts);
+  document.getElementById('openMonthCloseDashboard')?.addEventListener('click', openMonthCloseAssistant);
+  document.getElementById('monthCloseMonth')?.addEventListener('change', renderMonthCloseSummary);
+  document.getElementById('mobileQuickPocket')?.addEventListener('click', () => {
+    document.getElementById('openPurchaseChecker')?.click();
+  });
   if (dom.dashboardYear) dom.dashboardYear.addEventListener('change', () => {
     updateMonthSelectsForYear(dom.dashboardYear, dom.dashboardMonth);
     // Reset month to "all" when year changes
@@ -5097,6 +5335,9 @@ function attachEventListeners() {
   if (dom.reportYear) dom.reportYear.addEventListener('change', () => {
     calcCache.clear();
     renderReportPage();
+  });
+  [dom.categoryBudgetYear, dom.categoryBudgetMonth].forEach((select) => {
+    select?.addEventListener('change', renderLimitsTable);
   });
   if (dom.calculatePurchaseProjectionButton) dom.calculatePurchaseProjectionButton.addEventListener('click', (event) => {
     event.preventDefault();
@@ -5203,12 +5444,18 @@ function attachEventListeners() {
   window.addEventListener('resize', () => {
     if (window.innerWidth > 1100) closeMobileMenu();
   });
-  if (dom.themeBg) dom.themeBg.addEventListener('input', updateThemeColor);
-  if (dom.themeHeader) dom.themeHeader.addEventListener('input', updateThemeColor);
-  if (dom.themeCard) dom.themeCard.addEventListener('input', updateThemeColor);
-  if (dom.themeAccent) dom.themeAccent.addEventListener('input', updateThemeColor);
+  [dom.themeBg, dom.themeHeader, dom.themeCard, dom.themeAccent, dom.themeText, dom.themeBorder]
+    .forEach((control) => control?.addEventListener('input', updateAppearanceColorInputs));
+  [dom.appearanceDensity, dom.appearanceRadius, dom.appearanceFontScale].forEach((control) => {
+    control?.addEventListener('input', () => {
+      updateAppearanceRangeLabels();
+      updateAppearancePreferences();
+    });
+  });
+  document.querySelectorAll('[data-appearance-preset]').forEach((button) => {
+    button.addEventListener('click', () => applyAppearancePreset(button.dataset.appearancePreset));
+  });
   if (dom.themeToggle) dom.themeToggle.addEventListener('change', toggleThemeMode);
-  if (document.getElementById('saveThemeButton')) document.getElementById('saveThemeButton').addEventListener('click', saveThemeSettings);
   
   // PHASE 11: Event listeners para moeda e notificações
   if (document.getElementById('currencySelect')) {
@@ -5301,6 +5548,9 @@ function attachEventListeners() {
   document.getElementById('syncPackageFile')?.addEventListener('change', importSyncPackageFile);
   document.getElementById('syncMergeButton')?.addEventListener('click', () => applyDeviceSync('merge'));
   document.getElementById('syncReplaceButton')?.addEventListener('click', () => applyDeviceSync('replace'));
+  document.querySelectorAll('[data-dismiss-state-preview]')
+    .forEach((button) => button.addEventListener('click', dismissStateChangePreview));
+  document.getElementById('confirmStateChangePreview')?.addEventListener('click', confirmStateChangePreview);
   document.getElementById('syncStopScannerButton')?.addEventListener('click', stopSyncScanner);
   document.querySelectorAll('[data-scan-target]').forEach((button) => {
     button.addEventListener('click', () => startSyncScanner(button.dataset.scanTarget));
@@ -5376,9 +5626,8 @@ function attachEventListeners() {
   });
   document.querySelectorAll('[data-interface-mode]').forEach((button) => {
     button.addEventListener('click', () => {
-      state.settings.interfaceMode = button.dataset.interfaceMode === 'complete' ? 'complete' : 'essential';
-      applyTheme();
-      saveState();
+      setInterfaceMode(state.settings, button.dataset.interfaceMode, document.body, saveState);
+      if (document.getElementById('helpContent')?.childElementCount) refreshHelpPageForInterfaceMode();
     });
   });
   if (document.getElementById('transactionForm')) document.getElementById('transactionForm').addEventListener('submit', handleTransactionSubmit);
@@ -5605,6 +5854,47 @@ function handleLimitInputs(event) {
   renderLimitsTable();
 }
 
+function updateAppearanceColorInputs() {
+  state.settings.colors = {
+    ...state.settings.colors,
+    background: dom.themeBg.value,
+    header: dom.themeHeader.value,
+    card: dom.themeCard.value,
+    accent: dom.themeAccent.value,
+    text: dom.themeText.value,
+    border: dom.themeBorder.value
+  };
+  applyTheme();
+  saveState();
+}
+
+function updateAppearancePreferences() {
+  state.settings.appearance = {
+    density: dom.appearanceDensity.value,
+    radiusScale: Number(dom.appearanceRadius.value),
+    fontScale: Number(dom.appearanceFontScale.value)
+  };
+  applyTheme();
+  saveState();
+}
+
+function applyAppearancePreset(name) {
+  if (name === 'default') {
+    restoreThemeAppearance();
+    return;
+  }
+  state.settings.colors = getAppearancePreset(name, state.settings.themeMode);
+  applyTheme();
+  saveState();
+}
+
+function restoreThemeAppearance() {
+  state.settings.colors = getDefaultAppearanceColors(state.settings.themeMode);
+  state.settings.appearance = { density: 'comfortable', radiusScale: 1, fontScale: 1 };
+  applyTheme();
+  saveState();
+}
+
 /**
  * Abre modal de edição/criação de transação
  * @function openTransactionModal
@@ -5751,12 +6041,19 @@ function closeModals() {
   stopSyncScanner();
   closeP2PSession(activeSyncSession);
   activeSyncSession = null;
-  document.querySelectorAll('.modal.active').forEach((modal) => {
+  const activeModals = Array.from(document.querySelectorAll('.modal.active'));
+  const triggerIsOutside = activeModalTrigger instanceof HTMLElement
+    && !activeModals.some((modal) => modal.contains(activeModalTrigger));
+  const trigger = triggerIsOutside ? activeModalTrigger : null;
+  activeModals.forEach((modal) => {
+    hideAccessibleContainer(modal, {
+      trigger,
+      fallback: document.getElementById('pageTitle')
+    });
     modal.classList.remove('active');
-    modal.setAttribute('aria-hidden', 'true');
     modal.setAttribute('aria-modal', 'false');
   });
-  if (activeModalTrigger instanceof HTMLElement) activeModalTrigger.focus();
+  pendingStateChange = null;
   activeModalTrigger = null;
 }
 
@@ -6271,6 +6568,22 @@ function handleTableActions(event) {
   if (!action) return;
   const id = action.dataset.id;
   const type = action.dataset.action;
+  if (type === 'add-fixed-month') {
+    const [year, month] = (action.dataset.month || '').split('-').map(Number);
+    if (!Number.isInteger(year) || !Number.isInteger(month) || month < 1 || month > 12) return;
+    applyFixedExpenses(new Date(year, month - 1, 1));
+    return;
+  }
+  if (type === 'review-month-invoice') {
+    const invoice = state.creditInvoices.find((item) => item.id === id);
+    if (!invoice) return;
+    document.querySelector('.nav-link[data-target="creditCards"]')?.click();
+    document.querySelector('[data-chapter-tab="invoices"]')?.click();
+    if (dom.creditInvoiceCardFilter) dom.creditInvoiceCardFilter.value = invoice.cardId;
+    if (dom.creditInvoiceMonthFilter) dom.creditInvoiceMonthFilter.value = invoice.invoiceMonth;
+    renderCreditCards();
+    return;
+  }
   if (type === 'pay-credit-invoice') {
     openCreditInvoicePayment(id, action.dataset.mode || 'partial');
     return;
@@ -6348,18 +6661,20 @@ function handleTableActions(event) {
       'Deseja mover este lançamento para a lixeira?',
       'EXCLUIR',
       () => {
-        const transaction = state.transactions.find((item) => item.id === id);
-        if (transaction) {
-          trashBin.moveToTrash('transaction', transaction);
-          state.transactions = state.transactions.filter((item) => item.id !== id);
-          saveState();
-          renderTransactionTable();
-          renderDashboard();
-          renderReportPage();
-          updateRawEditor();
-          renderTrashStatus();
-          showToast('Lançamento movido para a lixeira.', 'success');
-        }
+        runProtectedDestructiveAction(() => {
+          const transaction = state.transactions.find((item) => item.id === id);
+          if (transaction) {
+            trashBin.moveToTrash('transaction', transaction);
+            state.transactions = state.transactions.filter((item) => item.id !== id);
+            saveState();
+            renderTransactionTable();
+            renderDashboard();
+            renderReportPage();
+            updateRawEditor();
+            renderTrashStatus();
+            showToast('Lançamento movido para a lixeira.', 'success');
+          }
+        }, { download: false });
       }
     );
     return;
@@ -6386,19 +6701,21 @@ function handleTableActions(event) {
       'Esta categoria pode estar vinculada a lançamentos existentes.',
       'EXCLUIR',
       () => {
-        const category = state.categories.find((item) => item.id === id);
-        if (category && !state.transactions.some((item) => item.category === id)
-          && !state.fixedExpenses.some((item) => item.category === id)) {
-          trashBin.moveToTrash('category', category);
-          state.categories = state.categories.filter((item) => item.id !== id);
-          saveState();
-          rebuildCategoryDropdowns();
-          renderCategoryTable();
-          renderLimitsTable();
-          updateRawEditor();
-          renderTrashStatus();
-          showToast('Categoria movida para a lixeira.', 'success');
-        }
+        runProtectedDestructiveAction(() => {
+          const category = state.categories.find((item) => item.id === id);
+          if (category && !state.transactions.some((item) => item.category === id)
+            && !state.fixedExpenses.some((item) => item.category === id)) {
+            trashBin.moveToTrash('category', category);
+            state.categories = state.categories.filter((item) => item.id !== id);
+            saveState();
+            rebuildCategoryDropdowns();
+            renderCategoryTable();
+            renderLimitsTable();
+            updateRawEditor();
+            renderTrashStatus();
+            showToast('Categoria movida para a lixeira.', 'success');
+          }
+        }, { download: false });
       }
     );
     return;
@@ -6414,38 +6731,101 @@ function handleTableActions(event) {
       'Deseja mover este gasto fixo para a lixeira?',
       'EXCLUIR',
       () => {
-        const fixed = state.fixedExpenses.find((item) => item.id === id);
-        if (fixed) {
-          trashBin.moveToTrash('fixedExpense', fixed);
-          state.fixedExpenses = state.fixedExpenses.filter((item) => item.id !== id);
-          saveState();
-          renderFixedTable();
-          updateRawEditor();
-          renderTrashStatus();
-          showToast('Gasto fixo movido para a lixeira.', 'success');
-        }
+        runProtectedDestructiveAction(() => {
+          const fixed = state.fixedExpenses.find((item) => item.id === id);
+          if (fixed) {
+            trashBin.moveToTrash('fixedExpense', fixed);
+            state.fixedExpenses = state.fixedExpenses.filter((item) => item.id !== id);
+            saveState();
+            renderFixedTable();
+            updateRawEditor();
+            renderTrashStatus();
+            showToast('Gasto fixo movido para a lixeira.', 'success');
+          }
+        }, { download: false });
       }
     );
     return;
   }
 }
 
-function applyFixedExpenses() {
-  const now = new Date();
+function applyFixedExpenses(referenceDate = new Date()) {
   const occurrences = createMissingFixedExpenseOccurrences(
     state.fixedExpenses,
     state.transactions,
-    now,
+    referenceDate,
     createId
   );
   state.transactions.push(...occurrences);
-  
+
   saveState();
   renderTransactionTable();
   renderDashboard();
   renderReportPage();
   updateRawEditor();
-  showToast(`${occurrences.length} gastos lançados para o mês atual.`, 'success');
+  if (document.getElementById('monthCloseModal')?.classList.contains('active')) {
+    renderMonthCloseSummary();
+  }
+  showToast(`${occurrences.length} gastos lançados para o mês selecionado.`, 'success');
+}
+
+function openMonthCloseAssistant() {
+  const monthInput = document.getElementById('monthCloseMonth');
+  monthInput.value = dateKey(new Date()).slice(0, 7);
+  renderMonthCloseSummary();
+  activateModal(document.getElementById('monthCloseModal'));
+}
+
+function renderMonthCloseSummary() {
+  const container = document.getElementById('monthCloseSummary');
+  const month = document.getElementById('monthCloseMonth')?.value || '';
+  if (!container || !month) return;
+  const summary = summarizeMonthClose(state, month, dateKey(new Date()));
+  const section = (title, count, content, emptyMessage) => `<section class="month-close-section">
+    <header><h4>${title}</h4><span>${count}</span></header>
+    ${content || `<p class="month-close-empty">${emptyMessage}</p>`}
+  </section>`;
+  const pendingContent = summary.pendingTransactions.length
+    ? `<ul>${summary.pendingTransactions.map((transaction) => `<li>
+      <span>${sanitizeHtml(transaction.date)} · ${sanitizeHtml(getTransactionDescriptionLabel(transaction))} · ${transaction.status === 'scheduled' ? 'Agendado' : 'Pendente'}</span>
+      <strong>${formatCurrencyFromCents(transaction.valueCents)}</strong>
+      <button type="button" class="secondary-button small" data-action="edit" data-id="${sanitizeHtml(transaction.id)}">Revisar</button>
+    </li>`).join('')}</ul>`
+    : '';
+  const fixedContent = summary.missingFixedExpenses.length
+    ? `<ul>${summary.missingFixedExpenses.map((expense) => `<li>
+      <span>Dia ${expense.date.slice(-2)} · ${sanitizeHtml(expense.description)}</span>
+      <strong>${formatCurrencyFromCents(expense.valueCents)}</strong>
+    </li>`).join('')}</ul><button type="button" class="primary-button small" data-action="add-fixed-month" data-month="${sanitizeHtml(month)}">Lançar gastos do mês</button>`
+    : '';
+  const invoiceContent = summary.invoices.length
+    ? `<ul>${summary.invoices.map((invoice) => {
+      const card = state.creditCards.find((item) => item.id === invoice.cardId);
+      const displayStatus = getCreditInvoiceDisplayStatus(invoice);
+      return `<li>
+        <span>${sanitizeHtml(card?.name || 'Cartão')} · ${sanitizeHtml(invoice.invoiceMonth)} · vence ${sanitizeHtml(invoice.dueDate)} · ${displayStatus.label}</span>
+        <strong>${formatCurrencyFromCents(invoice.remainingCents)}</strong>
+        <button type="button" class="secondary-button small" data-action="review-month-invoice" data-id="${sanitizeHtml(invoice.id)}">Revisar</button>
+        <button type="button" class="primary-button small" data-action="pay-credit-invoice" data-mode="partial" data-id="${sanitizeHtml(invoice.id)}">Pagar</button>
+      </li>`;
+    }).join('')}</ul>`
+    : '';
+  const cofferContent = summary.cofferMovements.length
+    ? `<p>Rendimentos no período: <strong>${formatCurrencyFromCents(summary.cofferYieldCents)}</strong></p><ul>${summary.cofferMovements.map((transaction) => {
+      const coffer = state.coffers.find((item) => item.id === transaction.cofferId);
+      return `<li>
+        <span>${sanitizeHtml(transaction.date)} · ${sanitizeHtml(coffer?.name || 'Cofrinho')} · ${sanitizeHtml(transaction.cofferOperation || 'movimentação')}</span>
+        <strong>${formatCurrencyFromCents(transaction.valueCents)}</strong>
+        <button type="button" class="secondary-button small" data-action="edit" data-id="${sanitizeHtml(transaction.id)}">Ver</button>
+      </li>`;
+    }).join('')}</ul>`
+    : '';
+  container.innerHTML = [
+    section('Pendentes e agendados', summary.pendingTransactions.length, pendingContent, 'Tudo conferido neste ciclo.'),
+    section('Gastos fixos sem lançamento', summary.missingFixedExpenses.length, fixedContent, 'Não há gastos fixos ativos sem ocorrência.'),
+    section('Faturas a revisar', summary.invoices.length, invoiceContent, 'Não há faturas em aberto neste ciclo.'),
+    section('Cofrinhos e rendimentos', summary.cofferMovements.length, cofferContent, 'Nenhuma movimentação de cofrinho neste período.')
+  ].join('');
 }
 
 function exportReport(format) {
@@ -6469,23 +6849,24 @@ function exportReport(format) {
 }
 
 function loadDemoData() {
-  performAutomaticBackup();
   showDangerConfirmModal(
     'Carregar dados de demonstração',
-    'Os dados atuais serão substituídos por um conjunto demonstrativo. Um backup automático será criado antes da substituição; use “Limpar demonstração e começar do zero” no Dashboard para remover o exemplo com segurança.',
+    `Os dados atuais serão substituídos por um conjunto demonstrativo (${state.transactions.length} lançamentos, ${state.coffers.length} cofrinhos e ${state.creditCards.length} cartões). Um backup será salvo antes da substituição.`,
     'CARREGAR DEMONSTRAÇÃO',
     () => {
-      state = createDemoState(state);
-      saveState();
-      applyTheme();
-      populateSelects();
-      rebuildCategoryDropdowns();
-      rebuildCofferSelect();
-      rebuildCreditCardOptions();
-      renderAllUI();
-      updateRawEditor();
-      document.querySelector('.nav-link[data-target="dashboard"]')?.click();
-      showToast('Dados de demonstração carregados.', 'success');
+      runProtectedDestructiveAction(() => {
+        state = createDemoState(state);
+        saveState();
+        applyTheme();
+        populateSelects();
+        rebuildCategoryDropdowns();
+        rebuildCofferSelect();
+        rebuildCreditCardOptions();
+        renderAllUI();
+        updateRawEditor();
+        document.querySelector('.nav-link[data-target="dashboard"]')?.click();
+        showToast('Dados de demonstração carregados.', 'success');
+      });
     }
   );
 }
@@ -6497,40 +6878,50 @@ function clearDemoData() {
     'O estado demonstrativo será removido e substituído por uma base vazia com as categorias iniciais. Um backup automático será criado antes da limpeza.',
     'LIMPAR DEMONSTRAÇÃO',
     () => {
-      performAutomaticBackup();
-      const settings = { ...state.settings, demoMode: false };
-      state = migrateState(createEmptyState());
-      state.settings = { ...state.settings, ...settings };
-      state.categories = defaultCategories.map((item) => ({
-        ...item,
-        limitCents: toCents(item.limit),
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        deletedAt: null,
-        version: 1
-      }));
-      calcCache.clear();
-      saveState();
-      applyTheme();
-      populateSelects();
-      rebuildCategoryDropdowns();
-      rebuildCreditCardOptions();
-      renderAllUI();
-      updateRawEditor();
-      document.querySelector('.nav-link[data-target="dashboard"]')?.click();
-      showToast('Demonstração removida. Você já pode começar com seus próprios dados.', 'success');
+      runProtectedDestructiveAction(() => {
+        const settings = { ...state.settings, demoMode: false };
+        state = migrateState(createEmptyState());
+        state.settings = { ...state.settings, ...settings };
+        state.categories = defaultCategories.map((item) => ({
+          ...item,
+          limitCents: toCents(item.limit),
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          deletedAt: null,
+          version: 1
+        }));
+        calcCache.clear();
+        saveState();
+        applyTheme();
+        populateSelects();
+        rebuildCategoryDropdowns();
+        rebuildCreditCardOptions();
+        renderAllUI();
+        updateRawEditor();
+        document.querySelector('.nav-link[data-target="dashboard"]')?.click();
+        showToast('Demonstração removida. Você já pode começar com seus próprios dados.', 'success');
+      });
     }
   );
 }
 
 function clearAllData() {
-  performAutomaticBackup();
-  setTimeout(() => {
-    showDangerConfirmModal(
-      '⚠️ Deletar TODOS os dados?',
-      'Esta ação deletará permanentemente TODOS os seus dados: lançamentos, categorias, gastos fixos e configurações. Esta ação NÃO PODE SER DESFEITA!',
-      'DELETAR TODOS OS DADOS',
-      () => {
+  const cofferTotalCents = calculateCofferBalances(state.coffers, state.transactions)
+    .reduce((sum, item) => sum + item.totalCents, 0);
+  const impact = [
+    `${state.transactions.length} lançamento(s)`,
+    `${state.coffers.length} cofrinho(s)`,
+    `${state.creditCards.length} cartão(ões)`,
+    `${state.fixedExpenses.length} gasto(s) fixo(s)`,
+    `${state.categories.length} categoria(s)`,
+    `${state.goals.length + state.savingsGoals.length} meta(s)`
+  ].join(', ');
+  showDangerConfirmModal(
+    '⚠️ Deletar TODOS os dados?',
+    `Esta ação apagará ${impact}, saldos, faturas e configurações. Há ${formatCurrencyFromCents(cofferTotalCents)} guardados em cofrinhos. O backup local e o arquivo serão criados antes da limpeza.`,
+    'DELETAR TODOS OS DADOS',
+    () => {
+      runProtectedDestructiveAction(() => {
         window.localStorage.removeItem(STORAGE_KEY);
         loadState();
         applyTheme();
@@ -6543,19 +6934,18 @@ function clearAllData() {
         renderLimitsTable();
         updateRawEditor();
         showToast('⚠️ Todos os dados foram permanentemente deletados.', 'warning');
-      }
-    );
-  }, 1500);
+      });
+    }
+  );
 }
 
 function clearAllTransactions() {
-  performAutomaticBackup();
-  setTimeout(() => {
-    showDangerConfirmModal(
-      '⚠️ Deletar TODOS os lançamentos?',
-      'Esta ação deletará permanentemente TODOS os seus lançamentos. Categorias, gastos fixos e configurações serão mantidos, mas todos os registros de moedas serão perdidos. Esta ação NÃO PODE SER DESFEITA!',
-      'EXCLUIR TODOS OS LANÇAMENTOS',
-      () => {
+  showDangerConfirmModal(
+    '⚠️ Deletar TODOS os lançamentos?',
+    `Serão removidos ${state.transactions.length} lançamento(s), incluindo movimentos de cofrinhos e cartões. Categorias, gastos fixos e configurações serão mantidos. O backup local e o arquivo serão criados antes da exclusão.`,
+    'EXCLUIR TODOS OS LANÇAMENTOS',
+    () => {
+      runProtectedDestructiveAction(() => {
         state.transactions = [];
         saveState();
         populateSelects();
@@ -6564,9 +6954,9 @@ function clearAllTransactions() {
         renderReportPage();
         updateRawEditor();
         showToast('⚠️ Todos os lançamentos foram permanentemente excluídos.', 'warning');
-      }
-    );
-  }, 1500);
+      });
+    }
+  );
 }
 
 function backupData() {
@@ -6600,45 +6990,41 @@ function backupData() {
   }
 }
 
-function updateThemeColor() {
-  state.settings.colors.background = dom.themeBg.value;
-  state.settings.colors.header = dom.themeHeader.value;
-  state.settings.colors.card = dom.themeCard.value;
-  state.settings.colors.accent = dom.themeAccent.value;
-  applyTheme();
-}
-
 function toggleThemeMode() {
+  const previousMode = state.settings.themeMode === 'light' ? 'light' : 'dark';
+  const previousDefaults = getDefaultAppearanceColors(previousMode);
+  const isDefaultPalette = Object.entries(previousDefaults).every(([key, value]) => (
+    state.settings.colors?.[key]?.toLowerCase() === value.toLowerCase()
+  ));
   state.settings.themeMode = dom.themeToggle.checked ? 'dark' : 'light';
+  if (isDefaultPalette) state.settings.colors = getDefaultAppearanceColors(state.settings.themeMode);
   applyTheme();
   saveState();
-}
-
-function saveThemeSettings() {
-  saveState();
-  showToast('Tema salvo nas configurações.', 'success');
 }
 
 function applyRawJson() {
   try {
     const parsed = JSON.parse(dom.rawDataEditor.value);
-    if (!parsed || typeof parsed !== 'object') throw new Error('JSON inválido');
-    const candidate = migrateState(parsed.state || parsed);
-    const issues = validateStateShape(candidate);
-    if (issues.length > 0) throw new Error(issues.slice(0, 3).join('; '));
-    performAutomaticBackup();
-    state = candidate;
-    saveState();
-    applyTheme();
-    populateSelects();
-    renderDashboard();
-    renderTransactionTable();
-    renderCategoryTable();
-    renderFixedTable();
-    renderReportPage();
-    renderLimitsTable();
-    updateRawEditor();
-    showToast('JSON aplicado com sucesso.', 'success');
+    const availableSections = getBackupSections(parsed);
+    const sections = Object.prototype.hasOwnProperty.call(parsed, 'includedSections')
+      ? selectedBackupSections().filter((section) => availableSections.includes(section))
+      : availableSections;
+    const candidate = prepareBackupRestore(state, parsed, sections);
+    openStateChangePreview({
+      title: 'Prévia da aplicação do JSON',
+      mode: 'replace-selected',
+      sections,
+      candidate,
+      confirmLabel: 'Criar backup e aplicar',
+      onApply: () => {
+        performAutomaticBackup();
+        state = candidate;
+        closeModals();
+        refreshAfterRestore();
+        document.getElementById('pageTitle')?.focus();
+        showToast('JSON aplicado com sucesso.', 'success');
+      }
+    });
   } catch (error) {
     console.error(error);
     showToast(`JSON não aplicado: ${error.message}`, 'error');
@@ -6651,13 +7037,12 @@ function clearPersonalizedCategories() {
     showToast('Não há categorias personalizadas para deletar.', 'info');
     return;
   }
-  performAutomaticBackup();
-  setTimeout(() => {
-    showDangerConfirmModal(
-      '⚠️ Deletar categorias personalizadas?',
-      `Você tem ${customCount} categoria(s) personalizada(s). Esta ação as deletará permanentemente, mas as categorias padrão serão mantidas. Esta ação NÃO PODE SER DESFEITA!`,
-      'DELETAR CATEGORIAS PERSONALIZADAS',
-      () => {
+  showDangerConfirmModal(
+    '⚠️ Deletar categorias personalizadas?',
+    `${customCount} categoria(s) personalizada(s) serão removidas; as categorias padrão serão mantidas. Um backup será salvo antes da exclusão.`,
+    'DELETAR CATEGORIAS PERSONALIZADAS',
+    () => {
+      runProtectedDestructiveAction(() => {
         state.categories = state.categories.filter((cat) => cat.preset);
         saveState();
         rebuildCategoryDropdowns();
@@ -6665,9 +7050,9 @@ function clearPersonalizedCategories() {
         renderLimitsTable();
         updateRawEditor();
         showToast('✓ Categorias personalizadas deletadas.', 'success');
-      }
-    );
-  }, 1500);
+      }, { download: false });
+    }
+  );
 }
 
 function clearFixedExpenses() {
@@ -6675,21 +7060,20 @@ function clearFixedExpenses() {
     showToast('Não há gastos fixos para deletar.', 'info');
     return;
   }
-  performAutomaticBackup();
-  setTimeout(() => {
-    showDangerConfirmModal(
-      '⚠️ Deletar todos os gastos fixos?',
-      `Você tem ${state.fixedExpenses.length} gasto(s) fixo(s). Esta ação os deletará permanentemente. Lançamentos já criados não serão afetados. Esta ação NÃO PODE SER DESFEITA!`,
-      'DELETAR GASTOS FIXOS',
-      () => {
+  showDangerConfirmModal(
+    '⚠️ Deletar todos os gastos fixos?',
+    `${state.fixedExpenses.length} gasto(s) fixo(s) serão removidos; lançamentos já criados não serão alterados. Um backup será salvo antes da exclusão.`,
+    'DELETAR GASTOS FIXOS',
+    () => {
+      runProtectedDestructiveAction(() => {
         state.fixedExpenses = [];
         saveState();
         renderFixedTable();
         updateRawEditor();
         showToast('✓ Todos os gastos fixos foram deletados.', 'success');
-      }
-    );
-  }, 1500);
+      }, { download: false });
+    }
+  );
 }
 
 // ==================== NOVAS FUNCIONALIDADES: CENÁRIOS, METAS E ANÁLISE DE RISCO ====================
@@ -6806,22 +7190,24 @@ function loadScenario(index) {
 
   showDangerConfirmModal(
     'Carregar cenário',
-    `Carregar o cenário "${sanitizeHtml(scenario.name)}" substituirá os dados atuais.`,
+    `Carregar o cenário "${sanitizeHtml(scenario.name)}" substituirá lançamentos, gastos fixos, categorias e configurações. Um backup será salvo antes da substituição.`,
     'CARREGAR',
     () => {
-      state.transactions = [...scenario.data.transactions];
-      state.fixedExpenses = [...scenario.data.fixedExpenses];
-      state.categories = [...scenario.data.categories];
-      state.settings = { ...scenario.data.settings };
-      saveState();
-      applyTheme();
-      rebuildCategoryDropdowns();
-      renderDashboard();
-      renderTransactionTable();
-      renderCategoryTable();
-      renderFixedTable();
-      renderReportPage();
-      showToast(`Cenário "${sanitizeHtml(scenario.name)}" carregado!`, 'success');
+      runProtectedDestructiveAction(() => {
+        state.transactions = [...scenario.data.transactions];
+        state.fixedExpenses = [...scenario.data.fixedExpenses];
+        state.categories = [...scenario.data.categories];
+        state.settings = { ...scenario.data.settings };
+        saveState();
+        applyTheme();
+        rebuildCategoryDropdowns();
+        renderDashboard();
+        renderTransactionTable();
+        renderCategoryTable();
+        renderFixedTable();
+        renderReportPage();
+        showToast(`Cenário "${sanitizeHtml(scenario.name)}" carregado!`, 'success');
+      });
     }
   );
 }
@@ -6833,10 +7219,12 @@ function deleteScenario(index) {
     'Excluir este cenário permanentemente?',
     'EXCLUIR',
     () => {
-      state.scenarios.splice(index, 1);
-      saveState();
-      renderSavedScenarios();
-      showToast('Cenário excluído.', 'success');
+      runProtectedDestructiveAction(() => {
+        state.scenarios.splice(index, 1);
+        saveState();
+        renderSavedScenarios();
+        showToast('Cenário excluído.', 'success');
+      }, { download: false });
     }
   );
 }
@@ -7178,7 +7566,7 @@ function displayAlerts(alerts) {
     // Criar container de alertas se não existir
     const alertsDiv = document.createElement('div');
     alertsDiv.id = 'alertsContainer';
-    alertsDiv.style.cssText = 'position: fixed; top: 20px; right: 20px; z-index: 1000; max-width: 400px;';
+    alertsDiv.className = 'alerts-container';
     document.body.appendChild(alertsDiv);
   }
 
@@ -7613,10 +8001,12 @@ function deleteGoal(index) {
     `Deseja excluir a meta "${sanitizeHtml(goal.name)}"?`,
     'EXCLUIR',
     () => {
-      state.goals.splice(index, 1);
-      saveState();
-      renderGoals();
-      showToast('Meta excluída com sucesso.', 'success');
+      runProtectedDestructiveAction(() => {
+        state.goals.splice(index, 1);
+        saveState();
+        renderGoals();
+        showToast('Meta excluída com sucesso.', 'success');
+      }, { download: false });
     }
   );
 }

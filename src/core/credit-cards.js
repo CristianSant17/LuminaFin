@@ -191,6 +191,34 @@ export function summarizeCreditInvoice(invoice, installments, asOfDate) {
   return { ...invoice, totalCents, paidCents, remainingCents, status };
 }
 
+export function getCreditInvoiceDisplayStatus(summary) {
+  if (summary.remainingCents === 0) return { id: 'paid', label: 'Paga' };
+  if (summary.paidCents > 0) return { id: 'partial', label: 'Paga parcialmente' };
+  return summary.status === 'closed'
+    ? { id: 'closed', label: 'Fechada' }
+    : { id: 'open', label: 'Aberta' };
+}
+
+export function getCreditInvoicePaymentHistory(invoiceId, transactions, coffers = []) {
+  return (Array.isArray(transactions) ? transactions : [])
+    .filter((item) => item.sourceType === 'creditInvoicePayment' && item.creditInvoiceId === invoiceId)
+    .sort((left, right) => left.date.localeCompare(right.date) || left.id.localeCompare(right.id))
+    .map((item) => {
+      const coffer = coffers.find((entry) => entry.id === item.cofferId);
+      const source = item.paymentSource === 'coffer' || coffer
+        ? `Cofrinho${coffer?.name ? `: ${coffer.name}` : ''}`
+        : item.paymentSource === 'account' || item.accountImpactCents < 0
+          ? 'Saldo da conta'
+          : 'Origem não informada';
+      return {
+        transactionId: item.id,
+        date: item.date,
+        amountCents: item.valueCents,
+        source
+      };
+    });
+}
+
 export function filterCreditInvoices(invoices, cardId = '', invoiceMonth = '') {
   if (!Array.isArray(invoices)) throw new TypeError('Lista de faturas válida é obrigatória.');
   return invoices.filter((invoice) => (!cardId || invoice.cardId === cardId)

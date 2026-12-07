@@ -61,10 +61,13 @@
         <i class="fa-solid fa-house" aria-hidden="true"></i><span>Início</span>
       </button>
       <button type="button" data-mobile-target="transactions" aria-label="Lançamentos">
-        <i class="fa-solid fa-list" aria-hidden="true"></i><span>Lançamentos</span>
+        <i class="fa-solid fa-list" aria-hidden="true"></i><span>Movim.</span>
       </button>
       <button type="button" class="mobile-quick-add" id="mobileQuickAdd" aria-label="Novo lançamento">
         <i class="fa-solid fa-plus" aria-hidden="true"></i><span>Novo</span>
+      </button>
+      <button type="button" id="mobileQuickPocket" aria-label="Abrir Cabe no bolso?">
+        <i class="fa-solid fa-calculator" aria-hidden="true"></i><span>Simular</span>
       </button>
       <button type="button" data-mobile-target="creditCards" aria-label="Cartões">
         <i class="fa-solid fa-credit-card" aria-hidden="true"></i><span>Cartões</span>
@@ -81,7 +84,7 @@
             <span></span>
             <span></span>
           </button>
-          <h2 id="pageTitle">Dashboard</h2>
+          <h2 id="pageTitle" tabindex="-1">Dashboard</h2>
           <p class="subtitle">Visão completa das finanças pessoais e metas mensais</p>
         </div>
         <div class="topbar-actions">
@@ -98,6 +101,16 @@
           <button type="button" class="primary-button small" id="openBackupFromReminder">Fazer backup</button>
           <button type="button" class="secondary-button small" id="snoozeBackupReminder">Lembrar em 7 dias</button>
           <button type="button" class="icon-button" id="dismissBackupReminder" aria-label="Dispensar lembrete por 30 dias">×</button>
+        </div>
+      </aside>
+      <aside class="service-worker-update-banner" id="serviceWorkerUpdateBanner" role="region" aria-label="Atualização do aplicativo" aria-live="polite" hidden>
+        <div>
+          <strong>Nova versão do LuminaFin disponível</strong>
+          <p>Atualize para carregar a versão mais recente. Seus dados locais serão preservados.</p>
+        </div>
+        <div class="service-worker-update-actions">
+          <button type="button" class="primary-button small" id="activateServiceWorkerUpdate">Atualizar agora</button>
+          <button type="button" class="secondary-button small" id="dismissServiceWorkerUpdate">Depois</button>
         </div>
       </aside>
 
@@ -119,6 +132,7 @@
               <select id="dashboardMonth" aria-describedby="dashboardFilterSummary"></select>
             </label>
             <button type="button" class="secondary-button" id="openAddInitialBalance"><i class="fa-solid fa-wallet" aria-hidden="true"></i> Saldo inicial</button>
+            <button type="button" class="secondary-button" id="openMonthCloseDashboard"><i class="fa-solid fa-calendar-check" aria-hidden="true"></i> Fechar mês</button>
           </div>
         </div>
         <div class="dashboard-empty-state" id="dashboardEmptyState" hidden>
@@ -399,6 +413,34 @@
             <tbody></tbody>
           </table>
         </div>
+        <section class="category-budget-section" aria-labelledby="categoryBudgetTitle">
+          <div class="section-header">
+            <div>
+              <h4 id="categoryBudgetTitle">Orçamento por categoria</h4>
+              <p>Defina limites mensais e acompanhe quanto foi usado em cada categoria.</p>
+            </div>
+            <div class="filter-row category-budget-filters">
+              <label>Ano
+                <select id="categoryBudgetYear" aria-label="Ano do orçamento"></select>
+              </label>
+              <label>Mês
+                <select id="categoryBudgetMonth" aria-label="Mês do orçamento"></select>
+              </label>
+            </div>
+          </div>
+          <div class="table-responsive small">
+            <table class="data-table" id="limitTable">
+              <thead>
+                <tr>
+                  <th>Categoria</th>
+                  <th>Limite mensal</th>
+                  <th>Uso no período</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </section>
       </section>
 
       <!-- Fixed Expenses -->
@@ -1092,6 +1134,10 @@
                 <h6>🔍 Busca Inteligente</h6>
                 <p>Use Ctrl+K para buscar qualquer coisa no app rapidamente.</p>
               </div>
+              <div class="tip">
+                <h6>⌨️ Atalhos no computador</h6>
+                <p>Pressione N para novo lançamento ou B para abrir “Cabe no bolso?”. Escape fecha modais. Os atalhos de ação ficam pausados enquanto você digita.</p>
+              </div>
             </div>
           </div>
 
@@ -1137,7 +1183,6 @@
         <div class="chapter-tabs" role="tablist" aria-label="Capítulos das configurações" data-chapter-group="settings">
           <button type="button" class="chapter-tab active" role="tab" aria-selected="true" data-chapter-tab="preferences">Preferências</button>
           <button type="button" class="chapter-tab" role="tab" aria-selected="false" data-chapter-tab="data">Dados e segurança</button>
-          <button type="button" class="chapter-tab" role="tab" aria-selected="false" data-chapter-tab="limits">Orçamentos</button>
           <button type="button" class="chapter-tab" role="tab" aria-selected="false" data-chapter-tab="critical">Ações críticas</button>
         </div>
         <div class="settings-content">
@@ -1214,6 +1259,11 @@
           <section class="admin-card">
             <h4>Aparência</h4>
             <div class="theme-form">
+              <div class="appearance-presets" role="group" aria-label="Presets de aparência">
+                <button type="button" class="secondary-button small" data-appearance-preset="default">Restaurar padrão do tema</button>
+                <button type="button" class="secondary-button small" data-appearance-preset="ocean">Oceano</button>
+                <button type="button" class="secondary-button small" data-appearance-preset="forest">Floresta</button>
+              </div>
               <label>
                 Fundo
                 <input type="color" id="themeBg" value="#0f172a" />
@@ -1230,7 +1280,31 @@
                 Destaque
                 <input type="color" id="themeAccent" value="#38bdf8" />
               </label>
-              <button class="secondary-button" id="saveThemeButton">Salvar aparência</button>
+              <label>
+                Texto
+                <input type="color" id="themeText" value="#edf3fa" />
+              </label>
+              <label>
+                Bordas
+                <input type="color" id="themeBorder" value="#9db1c8" />
+              </label>
+              <label>
+                Espaçamento
+                <select id="appearanceDensity">
+                  <option value="comfortable">Confortável</option>
+                  <option value="compact">Compacto</option>
+                </select>
+              </label>
+              <label>
+                Arredondamento dos cards
+                <input type="range" id="appearanceRadius" min="0.8" max="1.3" step="0.1" value="1" />
+                <output id="appearanceRadiusValue" for="appearanceRadius">Padrão</output>
+              </label>
+              <label>
+                Escala de texto
+                <input type="range" id="appearanceFontScale" min="0.9" max="1.1" step="0.05" value="1" />
+                <output id="appearanceFontScaleValue" for="appearanceFontScale">100%</output>
+              </label>
             </div>
           </section>
             </div>
@@ -1301,35 +1375,10 @@
             </div>
           </section>
 
-          <section class="settings-section chapter-panel" data-chapter-scope="settings" data-chapter="limits" aria-labelledby="settings-limits-title">
-            <div class="settings-section-header">
-              <div>
-                <h4 id="settings-limits-title">Orçamento por categoria</h4>
-                <p>Defina limites mensais e acompanhe o uso de cada categoria.</p>
-              </div>
-            </div>
-            <div class="admin-grid settings-grid">
-          <section class="admin-card wide">
-            <div class="table-responsive small">
-              <table class="data-table" id="limitTable">
-                <thead>
-                  <tr>
-                    <th>Categoria</th>
-                    <th>Limite</th>
-                    <th>Status</th>
-                  </tr>
-                </thead>
-                <tbody></tbody>
-              </table>
-            </div>
-          </section>
-            </div>
-          </section>
-
           <section class="settings-danger-zone chapter-panel" data-chapter-scope="settings" data-chapter="critical" aria-labelledby="settings-danger-title">
             <div>
               <h4 id="settings-danger-title">Ações críticas</h4>
-              <p>Estas ações removem dados. Faça um backup antes de continuar.</p>
+              <p>Estas ações pedem confirmação e salvam um backup antes de alterar seus dados.</p>
             </div>
             <div class="settings-danger-actions">
               <button class="secondary-button" id="clearCategoriesButton"><i class="fa-solid fa-folder-minus" aria-hidden="true"></i> Limpar categorias pessoais</button>
@@ -1641,7 +1690,7 @@
 
               <section class="sync-panel sync-receive-actions" id="syncReceiveActions" hidden>
                 <h4>Pacote validado. Como deseja aplicar?</h4>
-                <p>Uma cópia síncrona do estado atual será salva localmente antes de qualquer alteração.</p>
+                <p>Antes de aplicar, será exibido um comparativo por seção. Uma cópia síncrona do estado atual será salva localmente antes de qualquer alteração.</p>
                 <div class="sync-actions">
                   <button type="button" class="primary-button" id="syncMergeButton">Mesclar alterações (recomendado)</button>
                   <button type="button" class="danger-button" id="syncReplaceButton">Substituir tudo</button>
@@ -1942,7 +1991,7 @@
 
   <!-- Modal: Tutorial/Como Usar -->
   <div class="modal" id="tutorialModal" aria-hidden="true">
-    <div class="modal-content" style="max-width: 500px;">
+    <div class="modal-content tutorial-modal-content">
       <header>
         <h3>👋 Bem-vindo ao LuminaFin!</h3>
         <button class="icon-button" data-close aria-label="Fechar"><i class="fa-solid fa-xmark"></i></button>
@@ -2004,6 +2053,34 @@
           <button type="submit" class="primary-button">Salvar Meta</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <div class="modal" id="monthCloseModal" aria-hidden="true">
+    <div class="modal-content month-close-modal">
+      <header>
+        <div><h3>Fechamento do mês</h3><p>Revise pendências e compromissos sem alterar seus lançamentos.</p></div>
+        <button type="button" class="icon-button" data-close aria-label="Fechar fechamento mensal"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      </header>
+      <label class="month-close-period">Mês de referência
+        <input type="month" id="monthCloseMonth" />
+      </label>
+      <div id="monthCloseSummary" class="month-close-summary" aria-live="polite"></div>
+    </div>
+  </div>
+
+  <div class="modal" id="stateChangePreviewModal" aria-hidden="true">
+    <div class="modal-content state-change-preview-modal">
+      <header>
+        <div><h3 id="stateChangePreviewTitle">Prévia das alterações</h3><p id="stateChangePreviewMode"></p></div>
+        <button type="button" class="icon-button" data-dismiss-state-preview aria-label="Cancelar aplicação"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      </header>
+      <p id="stateChangePreviewSections" class="field-help"></p>
+      <div id="stateChangePreviewSummary" class="state-change-preview-summary" aria-live="polite"></div>
+      <div class="modal-actions">
+        <button type="button" class="secondary-button" data-dismiss-state-preview>Voltar</button>
+        <button type="button" class="primary-button" id="confirmStateChangePreview">Confirmar alterações</button>
+      </div>
     </div>
   </div>
 

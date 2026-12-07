@@ -18,10 +18,14 @@ export const MISSION_DEFINITIONS = Object.freeze([
 
 export function normalizeMissionState(value) {
   const source = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  const legacyCompleted = Array.isArray(value)
+    ? value
+    : source.completedIds || source.completedMissions || source.completed || [];
+  const completedIds = Array.isArray(legacyCompleted)
+    ? legacyCompleted.map((item) => typeof item === 'string' ? item : item?.id)
+    : [];
   return {
-    completedIds: Array.isArray(source.completedIds)
-      ? [...new Set(source.completedIds.filter((id) => typeof id === 'string'))]
-      : [],
+    completedIds: [...new Set(completedIds.filter((id) => typeof id === 'string'))],
     dismissed: source.dismissed === true,
     minimized: source.minimized === true,
     updatedAt: typeof source.updatedAt === 'string' ? source.updatedAt : null
