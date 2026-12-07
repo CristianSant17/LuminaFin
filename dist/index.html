@@ -104,7 +104,7 @@
         </div>
       </aside>
       <aside class="service-worker-update-banner" id="serviceWorkerUpdateBanner" role="region" aria-label="Atualização do aplicativo" aria-live="polite" hidden>
-        <div>
+        <div> 
           <strong>Nova versão do LuminaFin disponível</strong>
           <p>Atualize para carregar a versão mais recente. Seus dados locais serão preservados.</p>
         </div>
@@ -113,6 +113,7 @@
           <button type="button" class="secondary-button small" id="dismissServiceWorkerUpdate">Depois</button>
         </div>
       </aside>
+      <div class="alerts-container" id="alertsContainer" aria-live="polite" hidden></div>
 
       <!-- Dashboard -->
       <section class="page-panel active" id="dashboard">
@@ -1666,6 +1667,7 @@
                 <div class="sync-actions">
                   <button type="button" class="secondary-button" id="syncExportPackageButton">Gerar pacote e QR</button>
                   <button type="button" class="secondary-button" id="syncDownloadPackageButton" disabled>Baixar arquivo único</button>
+                  <button type="button" class="secondary-button" id="syncCopyPackageButton" disabled>Copiar código</button>
                 </div>
                 <div class="sync-qr-wrap"><img id="syncPackageQr" alt="QR Code do pacote offline" hidden /></div>
                 <label>Pacote codificado (também pode ser colado em outro aparelho)
@@ -1957,7 +1959,6 @@
             <strong>Digite <span id="confirmWord" style="background: #f3f4f6; padding: 2px 6px; border-radius: 4px;">CONFIRMAR</span> para prosseguir</strong>
             <input type="text" id="dangerConfirmInput" autocomplete="off" placeholder="Digite aqui..." required />
           </label>
-          <p style="color: #6b7280; font-size: 12px;">⚠️ Esta operação não pode ser desfeita!</p>
         </div>
         <div class="modal-actions">
           <button type="button" class="secondary-button" data-close>Cancelar</button>

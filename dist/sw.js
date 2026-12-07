@@ -1,4 +1,4 @@
-const CACHE_VERSION = '2.0.0-e533152';
+const CACHE_VERSION = '2.0.0-e84c048';
 const LOCAL_CACHE = `LuminaFin-local-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `LuminaFin-runtime-${CACHE_VERSION}`;
 const LOCAL_ASSETS = [
