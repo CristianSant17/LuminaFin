@@ -34,6 +34,8 @@ describe('State change preview', () => {
 
   it('summarizes payment links and config changes as part of their sections', () => {
     const current = createEmptyState();
+    current.settings.theme = 'light';
+    current.settings.themeMode = 'light';
     current.creditCards = [{ id: 'card', name: 'Local' }];
     current.transactions = [{ id: 'payment', sourceType: 'creditInvoicePayment', creditInvoiceId: 'invoice-a' }];
     const next = createEmptyState();

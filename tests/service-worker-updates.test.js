@@ -25,6 +25,7 @@ function setup({ controlled = true, waiting = null } = {}) {
   const registration = new EventTargetStub();
   registration.waiting = waiting;
   registration.installing = null;
+  registration.update = vi.fn(() => Promise.resolve());
   const onUpdateAvailable = vi.fn();
   const reload = vi.fn();
   const controller = watchServiceWorkerUpdates({
@@ -56,7 +57,9 @@ describe('Service worker update prompt', () => {
   });
 
   it('activates only on request and reloads once after controller change', () => {
-    const waiting = { postMessage: vi.fn() };
+    const waiting = new EventTargetStub();
+    waiting.state = 'installed';
+    waiting.postMessage = vi.fn();
     const { serviceWorker, reload, controller } = setup({ waiting });
     expect(reload).not.toHaveBeenCalled();
     expect(controller.activateWaitingWorker()).toBe(true);
@@ -73,5 +76,44 @@ describe('Service worker update prompt', () => {
     controller.destroy();
     serviceWorker.dispatch('controllerchange');
     expect(onUpdateAvailable).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers the dismissed worker again when the app opens in a new session', () => {
+    const waiting = { postMessage: vi.fn() };
+    const firstSession = setup({ waiting });
+    firstSession.controller.dismiss();
+    const nextSession = setup({ waiting });
+    expect(nextSession.onUpdateAvailable).toHaveBeenCalledWith(waiting);
+  });
+
+  it('queues activation until an installing worker is ready', () => {
+    const { serviceWorker, registration, reload, controller } = setup();
+    const worker = new EventTargetStub();
+    worker.state = 'installing';
+    worker.postMessage = vi.fn();
+    registration.installing = worker;
+
+    expect(controller.activateWaitingWorker()).toBe(true);
+    expect(registration.update).not.toHaveBeenCalled();
+    worker.state = 'installed';
+    registration.waiting = worker;
+    worker.dispatch('statechange');
+    expect(worker.postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' });
+    serviceWorker.dispatch('controllerchange');
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('checks for an update when no worker is already installing', () => {
+    const { registration, controller } = setup();
+    expect(controller.activateWaitingWorker()).toBe(true);
+    expect(registration.update).toHaveBeenCalledTimes(1);
+  });
+
+  it('reloads once after confirmation if the update check finds no waiting worker', async () => {
+    const { reload, controller } = setup();
+    controller.activateWaitingWorker();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 });

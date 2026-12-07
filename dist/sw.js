@@ -1,4 +1,4 @@
-const CACHE_VERSION = '2.0.0-e84c048';
+const CACHE_VERSION = '2.0.0-64c4b7c-mxdinum5';
 const LOCAL_CACHE = `LuminaFin-local-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `LuminaFin-runtime-${CACHE_VERSION}`;
 const LOCAL_ASSETS = [
@@ -24,11 +24,16 @@ const LOCAL_ASSETS = [
   'src/core/state-preview.js',
   'src/core/version.js',
   'src/core/validation.js',
+  'src/core/appearance.js',
   'src/storage/schema.js',
+  'src/storage/recovery.js',
+  'src/ui/interface-mode.js',
+  'src/ui/focus-management.js',
   'src/ui/navigation.js',
   'src/ui/service-worker-updates.js',
   'src/ui/shortcuts.js',
-  'node_modules/qrcode-generator/dist/qrcode.mjs',
+  'vendor/qrcode.mjs',
+  'version.json',
   'manifest.json',
   'icon.svg',
   'icon-192.png',
@@ -36,9 +41,16 @@ const LOCAL_ASSETS = [
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(LOCAL_CACHE).then((cache) => cache.addAll(LOCAL_ASSETS))
-  );
+  event.waitUntil((async () => {
+    const cache = await caches.open(LOCAL_CACHE);
+    await Promise.all(LOCAL_ASSETS.map(async (asset) => {
+      try {
+        await cache.add(asset);
+      } catch (error) {
+        console.warn(`Não foi possível armazenar o recurso opcional ${asset}:`, error);
+      }
+    }));
+  })());
 });
 
 self.addEventListener('message', (event) => {
@@ -46,98 +58,53 @@ self.addEventListener('message', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((cacheNames) => Promise.all(
-      cacheNames.filter((name) => name !== LOCAL_CACHE && name !== RUNTIME_CACHE)
-        .map((name) => caches.delete(name))
-    ))
-  );
-  self.clients.claim();
+  event.waitUntil((async () => {
+    const cacheNames = await caches.keys();
+    await Promise.all(cacheNames
+      .filter((name) => name.startsWith('LuminaFin-')
+        && name !== LOCAL_CACHE
+        && name !== RUNTIME_CACHE)
+      .map((name) => caches.delete(name)));
+    await self.clients.claim();
+  })());
 });
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+
   const url = new URL(event.request.url);
   const isLocal = url.origin === self.location.origin;
+  const cacheName = isLocal ? LOCAL_CACHE : RUNTIME_CACHE;
+  const immutableAsset = /(?:\.svg|\.png|\.jpe?g|\.gif|\.webp|\.ico|\.woff2?|\.ttf|\.otf)$/i
+    .test(url.pathname);
 
-  if (!isLocal) {
-    event.respondWith(
-      (async () => {
-        let cached = null;
-        let cache = null;
-        try {
-          cache = await caches.open(RUNTIME_CACHE);
-          cached = await cache.match(event.request);
-        } catch {
-          cache = null;
-        }
-        const refresh = fetch(event.request).then((response) => {
-          if (response && response.ok && cache) {
-            return cache.put(event.request, response.clone())
-              .catch(() => undefined)
-              .then(() => response);
-          }
-          return response;
+  event.respondWith((async () => {
+    const cache = await caches.open(cacheName);
+    let cached = null;
+    try {
+      cached = await cache.match(event.request);
+    } catch (error) {
+      console.warn('Não foi possível ler o cache local:', error);
+    }
+
+    if (immutableAsset && cached) return cached;
+
+    try {
+      const request = new self.Request(event.request, { cache: 'no-store' });
+      const response = await fetch(request);
+      if (response.ok && response.type !== 'opaque') {
+        await cache.put(event.request, response.clone()).catch((error) => {
+          console.warn('Não foi possível atualizar o cache local:', error);
         });
-        if (cached) {
-          event.waitUntil(refresh.catch(() => undefined));
-          return cached;
-        }
-        try {
-          return await refresh;
-        } catch {
-          return new Response('', { status: 504, statusText: 'Offline' });
-        }
-      })()
-    );
-    return;
-  }
-
-  if (url.pathname.endsWith('/version.json')) {
-    event.respondWith(
-      fetch(event.request, { cache: 'no-store' }).then(async (response) => {
-        if (response.ok && response.type !== 'opaque') {
-          const cache = await caches.open(LOCAL_CACHE);
-          await cache.put(event.request, response.clone()).catch(() => undefined);
-        }
-        return response;
-      }).catch(async () => (
-        await caches.match(event.request, { cacheName: LOCAL_CACHE })
-        || new Response('', { status: 504, statusText: 'Offline' })
-      ))
-    );
-    return;
-  }
-
-  event.respondWith(
-    (async () => {
-      let cachedResponse = null;
-      try {
-        cachedResponse = await caches.match(event.request, { cacheName: LOCAL_CACHE });
-      } catch {
-        cachedResponse = null;
       }
-      if (cachedResponse) return cachedResponse;
-      try {
-        const response = await fetch(event.request);
-        if (response && response.status === 200 && response.type !== 'opaque') {
-          caches.open(LOCAL_CACHE)
-            .then((cache) => cache.put(event.request, response.clone()))
-            .catch(() => undefined);
-        }
-        return response;
-      } catch {
-        if (event.request.destination === 'document') {
-          let fallback = null;
-          try {
-            fallback = await caches.match('index.html');
-          } catch {
-            fallback = null;
-          }
-          if (fallback) return fallback;
-        }
-        return new Response('', { status: 504, statusText: 'Offline' });
+      return response;
+    } catch {
+      if (cached) return cached;
+      if (event.request.destination === 'document') {
+        const fallback = await cache.match('index.html');
+        if (fallback) return fallback;
       }
-    })()
-  );
+      return new Response('', { status: 504, statusText: 'Offline' });
+    }
+  })());
 });

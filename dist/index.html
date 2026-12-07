@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#0f172a" />
+  <meta name="theme-color" content="#0b1220" />
+  <meta name="app-revision" content="64c4b7c-mxdinum5" />
   <meta name="mobile-web-app-capable" content="yes" />
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
@@ -17,14 +18,13 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js" defer></script>
   <script type="module" src="script.js"></script>
 </head>
-<body class="theme-light">
+<body>
   <div class="app-shell">
     <aside class="sidebar">
       <div class="brand">
         <div class="brand-icon"><i class="fa-solid fa-wallet"></i></div>
         <div>
           <h1>LuminaFin</h1>
-          <p>Controle financeiro completo</p>
         </div>
         <button class="sidebar-close-button" id="sidebarCloseButton" type="button" aria-label="Fechar menu de navegação">
           <i class="fa-solid fa-xmark" aria-hidden="true"></i>
@@ -50,9 +50,9 @@
           </label>
           <span>Light</span>
         </div>
-        <button class="secondary-button" id="backupButton"><i class="fa-solid fa-download"></i> Backup</button>
-        <button class="secondary-button" id="openDeviceSyncButton"><i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> Sincronizar dispositivos</button>
-        <button class="secondary-button" id="installAppButton"><i class="fa-solid fa-download"></i> Instalar app </button>
+        <button class="secondary-button" id="backupButton"><i class="fa-solid fa-download" aria-hidden="true"></i><span class="sidebar-button-label">Backup</span></button>
+        <button class="secondary-button" id="openDeviceSyncButton"><i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i><span class="sidebar-button-label">Sincronizar dispositivos</span></button>
+        <button class="secondary-button hidden" id="installAppButton"><i class="fa-solid fa-download" aria-hidden="true"></i><span class="sidebar-button-label">Instalar app</span></button>
       </div>
     </aside>
     <div class="sidebar-backdrop" id="sidebarBackdrop" aria-hidden="true"></div>
@@ -90,8 +90,10 @@
         <div class="topbar-actions">
           <button class="secondary-button" id="openPurchaseChecker"><i class="fa-solid fa-calculator" aria-hidden="true"></i> Cabe no bolso?</button>
           <button class="primary-button" id="openAddTransaction"><i class="fa-solid fa-plus"></i> Novo lançamento</button>
+          <button class="secondary-button" id="dashboardImportBackupButton"><i class="fa-solid fa-upload" aria-hidden="true"></i> Importar backup</button>
         </div>
       </header>
+      <input type="file" id="backupImportInput" accept="application/json" class="hidden" />
       <aside class="backup-reminder" id="backupReminder" aria-live="polite" hidden>
         <div>
           <strong>Proteja seus dados</strong>
@@ -105,12 +107,12 @@
       </aside>
       <aside class="service-worker-update-banner" id="serviceWorkerUpdateBanner" role="region" aria-label="Atualização do aplicativo" aria-live="polite" hidden>
         <div> 
-          <strong>Nova versão do LuminaFin disponível</strong>
-          <p>Atualize para carregar a versão mais recente. Seus dados locais serão preservados.</p>
+          <strong>Nova versão disponível</strong>
+          <p>Atualize agora para carregar a versão mais recente. Seus dados locais serão preservados.</p>
         </div>
         <div class="service-worker-update-actions">
-          <button type="button" class="primary-button small" id="activateServiceWorkerUpdate">Atualizar agora</button>
-          <button type="button" class="secondary-button small" id="dismissServiceWorkerUpdate">Depois</button>
+          <button type="button" class="primary-button small" id="activateServiceWorkerUpdate">Atualizar</button>
+          <button type="button" class="secondary-button small" id="dismissServiceWorkerUpdate">Agora não</button>
         </div>
       </aside>
       <div class="alerts-container" id="alertsContainer" aria-live="polite" hidden></div>
@@ -1098,7 +1100,7 @@
             <p>Exporte todos os seus dados para um arquivo JSON seguro.</p>
 
             <h5>📱 Instalação:</h5>
-            <p>Instale o app como aplicativo nativo no seu dispositivo.</p>
+            <p>Se o botão "Instalar app" estiver disponível, use-o para instalar. Caso não apareça, no Chrome ou Edge abra o menu ⋮ e escolha "Instalar LuminaFin" ou "Adicionar à tela inicial". No iPhone, abra esta página no Safari, toque em Compartilhar e escolha "Adicionar à Tela de Início".</p>
 
             <h5>🎨 Tema:</h5>
             <p>Personalize cores e alterne entre tema claro e escuro.</p>
@@ -1324,7 +1326,6 @@
             <p class="settings-card-description">Exporte seus dados ou importe um arquivo de backup.</p>
             <div class="raw-data-panel backup-actions">
               <button class="secondary-button" id="downloadSettingsBackupButton"><i class="fa-solid fa-download" aria-hidden="true"></i> Baixar backup</button>
-              <input type="file" id="backupImportInput" accept="application/json" class="hidden" />
               <button class="secondary-button" id="importBackupButton"><i class="fa-solid fa-upload" aria-hidden="true"></i> Importar backup</button>
             </div>
             <fieldset class="backup-section-picker">
@@ -1409,9 +1410,9 @@
         <a href="https://www.youtube.com/@prod.izanagi" target="_blank" rel="noopener noreferrer" title="YouTube" aria-label="YouTube">
           <i class="fa-brands fa-youtube"></i>
         </a>
-        <a href="https://wa.me/5577984545" target="_blank" rel="noopener noreferrer" title="WhatsApp" aria-label="WhatsApp">
+        <span class="footer-social-placeholder" title="Número do WhatsApp pendente de confirmação" aria-label="WhatsApp: número a confirmar">
           <i class="fa-brands fa-whatsapp"></i>
-        </a>
+        </span>
         <a href="https://cristiansant17.github.io/portfolioProdIzanagi/" target="_blank" rel="noopener noreferrer" title="Portfólio" aria-label="Portfólio">
           <i class="fa-solid fa-globe"></i>
         </a>

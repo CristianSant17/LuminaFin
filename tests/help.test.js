@@ -5,7 +5,7 @@ describe('Guia Tenho Dúvida', () => {
   it('covers all main modules and financial status rules', () => {
     const ids = HELP_TOPICS.map((topic) => topic.id);
     expect(ids).toEqual([
-      'start', 'overview', 'navigation', 'balances', 'modules', 'planning',
+      'start', 'overview', 'installation', 'navigation', 'balances', 'modules', 'planning',
       'faq', 'daily', 'data', 'limitations'
     ]);
     const balances = HELP_TOPICS.find((topic) => topic.id === 'balances');
@@ -20,6 +20,13 @@ describe('Guia Tenho Dúvida', () => {
     expect(text).toContain('Cofrinhos');
     expect(text).toContain('Backup');
     expect(text).toContain('PWA');
+  });
+
+  it('shows manual installation steps in the essential help mode', () => {
+    const help = JSON.stringify(getHelpTopicsForMode(HELP_TOPICS, 'essential'));
+    expect(help).toContain('Instalar o app');
+    expect(help).toContain('Adicionar à Tela de Início');
+    expect(help).toContain('Adicionar à tela inicial');
   });
 
   it('includes a three-minute onboarding and practical FAQ with accent-insensitive search', () => {

@@ -4,7 +4,7 @@ import {
   getDefaultAppearanceColors,
   normalizeAppearanceSettings
 } from '../src/core/appearance.js';
-import { migrateState } from '../src/storage/schema.js';
+import { createEmptyState, migrateState } from '../src/storage/schema.js';
 
 function createStyledElement() {
   const properties = new Map();
@@ -18,6 +18,12 @@ function createStyledElement() {
 }
 
 describe('Personalização de aparência', () => {
+  it('inicia com os campos de tema sincronizados', () => {
+    const { settings } = createEmptyState();
+
+    expect(settings.theme).toBe(settings.themeMode);
+  });
+
   it('aplica as cores e preferências ajustadas nos tokens CSS em tempo real', () => {
     const root = createStyledElement();
     const body = createStyledElement();
@@ -69,5 +75,24 @@ describe('Personalização de aparência', () => {
     });
 
     expect(migrated.settings.themeMode).toBe('light');
+    expect(migrated.settings.theme).toBe('light');
+  });
+
+  it('migra as cores padrão antigas para a paleta do tema salvo', () => {
+    const migrated = migrateState({
+      settings: {
+        themeMode: 'light',
+        colors: {
+          background: '#0b1120',
+          header: '#111827',
+          card: '#111827',
+          accent: '#38bdf8',
+          text: '#edf3fa',
+          border: '#9db1c8'
+        }
+      }
+    });
+
+    expect(migrated.settings.colors).toEqual(getDefaultAppearanceColors('light'));
   });
 });

@@ -10,7 +10,11 @@ if (!revisionValue) {
     revisionValue = 'local';
   }
 }
-const revision = /^[a-f0-9]{7,40}$/i.test(revisionValue) ? revisionValue.slice(0, 7) : 'local';
+const commitRevision = /^[a-f0-9]{7,40}$/i.test(revisionValue) ? revisionValue.slice(0, 7) : 'local';
+const buildRun = process.env.GITHUB_RUN_ID
+  ? `${process.env.GITHUB_RUN_ID}-a${process.env.GITHUB_RUN_ATTEMPT || '1'}`
+  : Date.now().toString(36);
+const revision = `${commitRevision}-${buildRun}`;
 const serviceWorkerCacheVersion = `${packageData.version}-${revision}`;
 
 await mkdir('dist', { recursive: true });
@@ -24,7 +28,16 @@ for (const file of ['index.html', 'style.css', 'script.js', 'manifest.json', 'sw
     );
     if (source === updatedSource) throw new Error('Não foi possível aplicar a versão ao cache do Service Worker.');
     contents = Buffer.from(updatedSource);
+  } else if (file === 'index.html') {
+    const source = contents.toString('utf8');
+    const updatedSource = source.replace(
+      /<meta name="app-revision" content="[^"]*" \/>/,
+      `<meta name="app-revision" content="${revision}" />`
+    );
+    if (source === updatedSource) throw new Error('Não foi possível aplicar a revisão ao HTML.');
+    contents = Buffer.from(updatedSource);
   }
+  await writeFile(file, contents);
   await writeFile(`dist/${file}`, contents);
 }
 await mkdir('dist/src/core', { recursive: true });
@@ -51,6 +64,7 @@ for (const file of [
   'src/core/version.js',
   'src/core/appearance.js',
   'src/storage/schema.js',
+  'src/storage/recovery.js',
   'src/ui/navigation.js',
   'src/ui/interface-mode.js',
   'src/ui/focus-management.js',
@@ -61,14 +75,16 @@ for (const file of [
   await mkdir(target.slice(0, target.lastIndexOf('/')), { recursive: true });
   await writeFile(target, await readFile(file));
 }
-await mkdir('dist/node_modules/qrcode-generator/dist', { recursive: true });
-await writeFile(
-  'dist/node_modules/qrcode-generator/dist/qrcode.mjs',
-  await readFile('node_modules/qrcode-generator/dist/qrcode.mjs')
-);
-await writeFile('dist/version.json', JSON.stringify({
+await mkdir('vendor', { recursive: true });
+await mkdir('dist/vendor', { recursive: true });
+const qrModule = await readFile('node_modules/qrcode-generator/dist/qrcode.mjs');
+await writeFile('vendor/qrcode.mjs', qrModule);
+await writeFile('dist/vendor/qrcode.mjs', qrModule);
+const versionInfo = JSON.stringify({
   version: packageData.version,
   revision,
   builtAt: new Date().toISOString()
-}, null, 2));
+}, null, 2);
+await writeFile('version.json', versionInfo);
+await writeFile('dist/version.json', versionInfo);
 console.log('LuminaFin build concluído em dist/');

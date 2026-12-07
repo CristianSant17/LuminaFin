@@ -39,7 +39,7 @@ A sincronização entre PC e celular funciona sem backend: usa pareamento WebRTC
 
 ## Versão e publicação
 
-O workflow `.github/workflows/pages.yml` executa os testes, gera o site em `dist/` e publica no GitHub Pages em cada atualização de `main`/`master` ou release publicado. O build inclui `version.json` com versão, commit e data. O commit também identifica o cache do Service Worker, fazendo com que uma nova publicação gere uma instalação aguardando. Quando há um worker anterior controlando a página, aparece o aviso acessível “Nova versão do LuminaFin disponível”; a atualização só ativa após escolha do usuário e recarrega a página uma vez. O rodapé mantém fallback local/offline. Para ativar a publicação, selecione **GitHub Actions** como fonte do GitHub Pages nas configurações do repositório.
+O workflow `.github/workflows/pages.yml` executa os testes, gera o site em `dist/` e publica no GitHub Pages em cada atualização de `main`/`master` ou release publicado. O build atualiza `version.json` na raiz e em `dist/`, com versão, revisão única do build e data; a revisão também identifica o cache do Service Worker. HTML, JavaScript, CSS e metadados de versão usam estratégia network-first, com fallback para cache quando offline; recursos estáticos podem usar cache-first. Quando há uma atualização, aparece o aviso acessível “Nova versão disponível”. “Atualizar” ativa o worker aguardando e recarrega a página uma vez; “Agora não” apenas dispensa o aviso nesta sessão, e a atualização volta a ser oferecida na próxima abertura. O rodapé mantém fallback local/offline. Para ativar a publicação, selecione **GitHub Actions** como fonte do GitHub Pages nas configurações do repositório.
 
 ## Arquitetura rápida
 
@@ -89,7 +89,7 @@ O build gera os ícones PNG e os metadados `version.json`, e copia a aplicação
 
 Após uma publicação/atualização importante, execute manualmente estes passos numa cópia de teste dos dados:
 
-1. Abra o app online e offline; confirme que não há erros no console, que o rodapé mostra versão/commit e que uma nova publicação exibe o aviso do Service Worker. “Depois” dispensa o aviso; “Atualizar agora” ativa o worker aguardando e recarrega uma única vez.
+1. Abra o app online e offline; confirme que não há erros no console, que o rodapé mostra versão/revisão e que uma nova publicação exibe o aviso do Service Worker. “Agora não” dispensa o aviso nesta sessão; “Atualizar” ativa o worker aguardando e recarrega uma única vez.
 2. Importe um backup atual e um backup migrado contendo cofrinho, cartão e compra parcelada. Confira a prévia por seção, a cópia síncrona anterior à aplicação e a preservação dos dados após a restauração.
 3. Faça um aporte em cofrinho e confira que o disponível na conta diminui, o saldo guardado permanece visível e o patrimônio total é a soma correta.
 4. Registre uma compra no cartão e confira fatura atual/próxima; teste pagamento total e parcial e verifique saldo restante, limite liberado e lançamento de pagamento vinculado.

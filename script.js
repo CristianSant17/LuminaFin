@@ -16,6 +16,7 @@ import {
   resolveFixedExpenseStartMonth
 } from './src/core/fixed-expenses.js';
 import { migrateState, createEmptyState, SCHEMA_VERSION, STORAGE_KEY } from './src/storage/schema.js';
+import { preserveCorruptState } from './src/storage/recovery.js';
 import { validateCofferSettings, validateStateShape } from './src/core/validation.js';
 import {
   BASE_CURRENCY,
@@ -65,7 +66,6 @@ import {
   mergeSyncStates,
   validateSyncEnvelope
 } from './src/core/device-sync.js';
-import qrcode from './node_modules/qrcode-generator/dist/qrcode.mjs';
 import { COFFER_PRESETS, TRANSACTION_PRESETS, GOAL_PRESETS } from './src/core/presets.js';
 import { filterHelpTopics, getHelpTopicsForMode, HELP_TOPICS } from './src/core/help.js';
 import {
@@ -104,14 +104,7 @@ const defaultSettings = {
   currency: 'BRL',
   notificationsEnabled: true,
   notifyOnLimitReached: 80,
-  colors: {
-    background: '#0b1120',
-    header: '#111827',
-    card: '#111827',
-    accent: '#38bdf8',
-    text: '#edf3fa',
-    border: '#9db1c8'
-  },
+  colors: getDefaultAppearanceColors('dark'),
   appearance: {
     density: 'comfortable',
     radiusScale: 1,
@@ -155,6 +148,8 @@ let state = {
 };
 
 let dom = {};
+let qrcodeFactoryPromise = null;
+const failedInitializationSteps = new Set();
 
 const charts = {
   incomeExpense: null,
@@ -184,6 +179,7 @@ let activeModalTrigger = null;
 let activeMissionsTrigger = null;
 let activeSyncSession = null;
 let activeServiceWorkerUpdate = null;
+let remoteRevisionMismatch = false;
 let pendingSyncState = null;
 let pendingStateChange = null;
 let syncCameraStream = null;
@@ -202,11 +198,17 @@ function registerServiceWorker() {
           onUpdateAvailable: () => {
             const banner = document.getElementById('serviceWorkerUpdateBanner');
             if (banner) banner.hidden = false;
+          },
+          onError: (error) => {
+            console.error('Falha ao procurar atualização:', error);
+            showToast('Não foi possível verificar atualizações do app.', 'warning');
           }
         });
         document.getElementById('activateServiceWorkerUpdate')?.addEventListener('click', () => {
           if (!activeServiceWorkerUpdate?.activateWaitingWorker()) {
-            showToast('A atualização não está mais disponível. Tente novamente em instantes.', 'warning');
+            showToast('Não foi possível solicitar a atualização. Verifique a conexão e tente novamente.', 'warning');
+          } else {
+            showToast('Atualização solicitada. O app será recarregado ao assumir a nova versão.', 'info');
           }
         });
         document.getElementById('dismissServiceWorkerUpdate')?.addEventListener('click', () => {
@@ -214,44 +216,59 @@ function registerServiceWorker() {
           const banner = document.getElementById('serviceWorkerUpdateBanner');
           if (banner) banner.hidden = true;
         });
+        activeServiceWorkerUpdate.checkForUpdate();
+        if (remoteRevisionMismatch) {
+          const banner = document.getElementById('serviceWorkerUpdateBanner');
+          if (banner) banner.hidden = false;
+        }
       })
       .catch((error) => showToast(`Falha no Service Worker: ${error.message}`, 'error'));
   }
 }
 
 function setupPWAInstallPrompt() {
+  const installBtn = document.getElementById('installAppButton');
+  installBtn?.classList.add('hidden');
+
+  if (window.matchMedia?.('(display-mode: standalone)').matches === true || navigator.standalone === true) {
+    return;
+  }
+
   window.addEventListener('beforeinstallprompt', (event) => {
     event.preventDefault();
     deferredInstallPrompt = event;
-    const installBtn = document.getElementById('installAppButton');
-    if (installBtn) {
-      installBtn.style.display = 'inline-flex';
-    }
+    installBtn?.classList.remove('hidden');
   });
 
   window.addEventListener('appinstalled', () => {
     showToast('LuminaFin instalado com sucesso!', 'success');
-    const installBtn = document.getElementById('installAppButton');
-    if (installBtn) installBtn.style.display = 'none';
+    deferredInstallPrompt = null;
+    installBtn?.classList.add('hidden');
   });
 }
 
-function installApp() {
+async function installApp() {
   if (!deferredInstallPrompt) {
-    showToast('Instalação não disponível no momento.', 'warning');
+    showToast('Para instalar manualmente, abra Tenho Dúvida e consulte a seção Instalação.', 'info');
     return;
   }
-  deferredInstallPrompt.prompt();
-  deferredInstallPrompt.userChoice.then((choiceResult) => {
+
+  const prompt = deferredInstallPrompt;
+  deferredInstallPrompt = null;
+  const installBtn = document.getElementById('installAppButton');
+  installBtn?.classList.add('hidden');
+  try {
+    await prompt.prompt();
+    const choiceResult = await prompt.userChoice;
     if (choiceResult.outcome === 'accepted') {
       showToast('Instalação iniciada!', 'success');
     } else {
-      showToast('Instalação cancelada.', 'warning');
+      showToast('Instalação cancelada. As instruções manuais estão em Tenho Dúvida > Instalação.', 'info');
     }
-    deferredInstallPrompt = null;
-    const installBtn = document.getElementById('installAppButton');
-    if (installBtn) installBtn.style.display = 'none';
-  });
+  } catch (error) {
+    console.error('Falha ao iniciar a instalação do app:', error);
+    showToast('Não foi possível iniciar a instalação. Consulte Tenho Dúvida > Instalação para usar o método manual.', 'warning');
+  }
 }
 
 // ==================== PHASE 9: ESTRUTURAS DE CLASSE - PADRÕES OOP ====================
@@ -571,14 +588,6 @@ const exportManager = {
     showToast('✓ Relatório pronto para salvar como PDF via impressão do navegador.', 'info');
   }
 };
-
-function safeParse(json, fallback) {
-  try {
-    return JSON.parse(json);
-  } catch {
-    return fallback;
-  }
-}
 
 // ==================== UTILIDADES DE PERFORMANCE ====================
 
@@ -2002,48 +2011,59 @@ function loadState() {
     legacySavingsGoals = [];
   }
 
-  const saved = window.localStorage.getItem(STORAGE_KEY);
+  const storage = window.localStorage;
+  const saved = storage.getItem(STORAGE_KEY);
   if (!saved) {
     state = migrateState(createEmptyState(), {
       scenarios: legacyScenarios,
       savingsGoals: legacySavingsGoals
     });
-    state.categories = [...defaultCategories].map((item) => ({
-      ...item,
-      limitCents: toCents(item.limit),
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      deletedAt: null,
-      version: 1
-    }));
+    state.categories = createDefaultCategories();
     state.settings = { ...defaultSettings };
     saveState();
     return;
   }
-  const parsed = safeParse(saved, null);
-  if (parsed && typeof parsed === 'object') {
-    state = migrateState(parsed, {
+
+  let migrated;
+  try {
+    const parsed = JSON.parse(saved);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new TypeError('O estado salvo precisa ser um objeto JSON.');
+    }
+    migrated = migrateState(parsed, {
       scenarios: legacyScenarios,
       savingsGoals: legacySavingsGoals
     });
-    if (state.categories.length === 0) {
-      state.categories = defaultCategories.map((item) => ({
-        ...item,
-        limitCents: toCents(item.limit),
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        deletedAt: null,
-        version: 1
-      }));
-    }
-    window.localStorage.removeItem('luminafin_scenarios');
-    window.localStorage.removeItem('luminafin_goals');
+  } catch {
+    const recoveryKey = preserveCorruptState(storage, saved);
+    state = migrateState(createEmptyState());
+    state.categories = createDefaultCategories();
+    state.settings = { ...defaultSettings };
     saveState();
-  } else {
-    showToast('Dados corrompidos no localStorage, carregando padrão.', 'warning');
-    localStorage.removeItem(STORAGE_KEY);
-    loadState();
+    showInitializationError(
+      'o estado anterior',
+      new Error(`Uma cópia de recuperação foi preservada em ${recoveryKey}.`)
+    );
+    return;
   }
+
+  state = migrated;
+  if (state.categories.length === 0) state.categories = createDefaultCategories();
+  saveState();
+  storage.removeItem('luminafin_scenarios');
+  storage.removeItem('luminafin_goals');
+}
+
+function createDefaultCategories() {
+  const now = new Date().toISOString();
+  return defaultCategories.map((item) => ({
+    ...item,
+    limitCents: toCents(item.limit),
+    createdAt: now,
+    updatedAt: now,
+    deletedAt: null,
+    version: 1
+  }));
 }
 
 function applyTheme() {
@@ -2153,8 +2173,20 @@ async function loadAppVersion() {
       element.textContent = formatted;
       if (typeof versionInfo.builtAt === 'string') element.title = `Build: ${versionInfo.builtAt}`;
     });
+    const runningRevision = document.querySelector('meta[name="app-revision"]')?.content.trim();
+    remoteRevisionMismatch = Boolean(
+      runningRevision
+      && typeof versionInfo.revision === 'string'
+      && versionInfo.revision !== 'local'
+      && versionInfo.revision !== runningRevision
+    );
+    if (remoteRevisionMismatch) {
+      const banner = document.getElementById('serviceWorkerUpdateBanner');
+      if (banner) banner.hidden = false;
+      activeServiceWorkerUpdate?.checkForUpdate();
+    }
   } catch {
-    // O fallback local permanece quando a versão remota não está disponível.
+    console.warn('Não foi possível consultar a revisão publicada do LuminaFin.');
   }
 }
 
@@ -2260,9 +2292,11 @@ function showDangerConfirmModal(title, warningText, confirmWord, callback) {
   const confirmLabel = newInput.closest('label');
   if (simpleConfirmation) {
     confirmLabel.hidden = true;
+    newInput.required = false;
     newSubmitBtn.disabled = false;
   } else {
     confirmLabel.hidden = false;
+    newInput.required = true;
     newInput.addEventListener('input', () => {
       const isValid = newInput.value === confirmWord;
       newSubmitBtn.disabled = !isValid;
@@ -2332,6 +2366,36 @@ function navigateToHelp() {
 
 // ==================== FIM FUNÇÕES DE SEGURANÇA ====================
 
+function showInitializationError(step, error) {
+  console.error(`Falha na inicialização (${step}):`, error);
+  if (failedInitializationSteps.has(step)) return;
+  failedInitializationSteps.add(step);
+
+  let banner = document.getElementById('initializationError');
+  if (!banner) {
+    banner = document.createElement('section');
+    banner.id = 'initializationError';
+    banner.className = 'initialization-error';
+    banner.setAttribute('role', 'alert');
+    banner.setAttribute('aria-live', 'assertive');
+    const main = document.querySelector('.content');
+    (main || document.body).prepend(banner);
+  }
+  const message = document.createElement('p');
+  const detail = error instanceof Error ? ` ${error.message}` : '';
+  message.textContent = `Não foi possível iniciar ${step}.${detail} Atualize a página. Seus dados locais não foram apagados.`;
+  banner.appendChild(message);
+}
+
+function runInitializationStep(step, callback) {
+  try {
+    callback();
+    return true;
+  } catch (error) {
+    showInitializationError(step, error);
+    return false;
+  }
+}
 
 function init() {
   /**
@@ -2340,6 +2404,7 @@ function init() {
    * @function init
    * @returns {void}
    */
+  failedInitializationSteps.clear();
   // Initialize DOM references after DOM is loaded
   dom = {
     navLinks: document.querySelectorAll('.nav-link'),
@@ -2505,37 +2570,39 @@ function init() {
     creditInvoicePaymentCoffer: document.getElementById('creditInvoicePaymentCoffer')
   };
 
-  loadState();
-  document.querySelectorAll('.modal:not(.active)').forEach((modal) => { modal.inert = true; });
-  const missionsDrawer = document.getElementById('missionsDrawer');
-  if (missionsDrawer) missionsDrawer.inert = true;
-  applyTheme();
-  buildNavigation();
-  initializeChapterTabs();
-  populateSelects();
-  renderDashboard();
-  renderTransactionTable();
-  renderCategoryTable();
-  renderFixedTable();
-  renderCoffers();
-  renderCreditCards();
-  renderReportPage();
-  renderLimitsTable();
-  renderTrashStatus();
-  updateRawEditor();
-  attachEventListeners();
-  renderBackupReminder();
-  loadAppVersion();
+  runInitializationStep('os dados locais', loadState);
+  runInitializationStep('os controles de diálogo', () => {
+    document.querySelectorAll('.modal:not(.active)').forEach((modal) => { modal.inert = true; });
+    const missionsDrawer = document.getElementById('missionsDrawer');
+    if (missionsDrawer) missionsDrawer.inert = true;
+  });
+  runInitializationStep('o tema visual', applyTheme);
+  runInitializationStep('o menu de navegação', buildNavigation);
+  runInitializationStep('as abas', initializeChapterTabs);
+  runInitializationStep('os filtros de período', populateSelects);
+  runInitializationStep('os botões e eventos', attachEventListeners);
+  runInitializationStep('o Dashboard', renderDashboard);
+  runInitializationStep('a lista de lançamentos', renderTransactionTable);
+  runInitializationStep('as categorias', renderCategoryTable);
+  runInitializationStep('os gastos fixos', renderFixedTable);
+  runInitializationStep('os cofrinhos', renderCoffers);
+  runInitializationStep('os cartões', renderCreditCards);
+  runInitializationStep('os relatórios', renderReportPage);
+  runInitializationStep('os limites', renderLimitsTable);
+  runInitializationStep('a lixeira', renderTrashStatus);
+  runInitializationStep('o editor de dados', updateRawEditor);
+  runInitializationStep('o lembrete de backup', renderBackupReminder);
+  runInitializationStep('a verificação de versão', loadAppVersion);
   
   // PHASE 7: Inicializar atalhos de teclado e acessibilidade
-  keyboardShortcuts.register();
-  enhanceAccessibility();
-  addFocusIndicators();
+  runInitializationStep('os atalhos de teclado', () => keyboardShortcuts.register());
+  runInitializationStep('a acessibilidade', enhanceAccessibility);
+  runInitializationStep('os indicadores de foco', addFocusIndicators);
   
   // PHASE 10: Registrar Service Worker e PWA
-  showTutorialIfFirstTime();
-  registerServiceWorker();
-  setupPWAInstallPrompt();
+  runInitializationStep('o tutorial inicial', showTutorialIfFirstTime);
+  runInitializationStep('o Service Worker', registerServiceWorker);
+  runInitializationStep('a instalação do app', setupPWAInstallPrompt);
 }
 
 function buildNavigation() {
@@ -3057,6 +3124,10 @@ function getTopExpenses(year, month, limit) {
 }
 
 function renderChart(existingChart, canvasElement, config) {
+  if (typeof Chart !== 'function') {
+    showInitializationError('os gráficos', new Error('Chart.js não está disponível.'));
+    return null;
+  }
   if (existingChart) {
     existingChart.destroy();
   }
@@ -4933,17 +5004,29 @@ function updateSyncStatus(message, isError = false) {
   status.classList.toggle('error', isError);
 }
 
-function renderSyncQr(image, value) {
+async function renderSyncQr(image, value) {
   try {
+    if (!qrcodeFactoryPromise) {
+      qrcodeFactoryPromise = import('./vendor/qrcode.mjs')
+        .then((module) => module.default)
+        .catch((error) => {
+          qrcodeFactoryPromise = null;
+          throw error;
+        });
+    }
+    const qrcode = await qrcodeFactoryPromise;
     const code = qrcode(0, 'L');
     code.addData(value);
     code.make();
     image.src = code.createDataURL(5, 2);
     image.hidden = false;
     return true;
-  } catch {
+  } catch (error) {
     image.hidden = true;
-    updateSyncStatus('O conteúdo excede o tamanho de um QR prático. Use os botões de copiar ou o arquivo único.');
+    const message = error instanceof TypeError && /too large|overflow/i.test(error.message)
+      ? 'O conteúdo excede o tamanho de um QR prático. Use os botões de copiar ou o arquivo único.'
+      : 'Não foi possível carregar o gerador de QR. Use copiar código ou baixar o arquivo.';
+    updateSyncStatus(message, true);
     return false;
   }
 }
@@ -4980,8 +5063,10 @@ async function createSyncQrPackage() {
       qrImage.hidden = true;
       updateSyncStatus(`Pacote preparado (${Math.ceil(packageText.length / 1024)} KB). Ele é grande para um único QR; use Copiar código ou baixar o arquivo.`);
     } else {
-      renderSyncQr(qrImage, packageText);
-      updateSyncStatus(`Pacote pronto (${Math.ceil(packageText.length / 1024)} KB codificados). Use o QR, copie o código ou baixe o arquivo.`);
+      const qrReady = await renderSyncQr(qrImage, packageText);
+      updateSyncStatus(qrReady
+        ? `Pacote pronto (${Math.ceil(packageText.length / 1024)} KB codificados). Use o QR, copie o código ou baixe o arquivo.`
+        : 'Pacote preparado. O QR está indisponível; copie o código ou baixe o arquivo.');
     }
     return packageText;
   } catch (error) {
@@ -5007,8 +5092,10 @@ async function startP2PSyncOffer() {
     activeSyncSession = session;
     document.getElementById('syncOfferSignal').value = session.signal;
     document.getElementById('syncOfferCode').value = session.code;
-    renderSyncQr(document.getElementById('syncOfferQr'), session.signal);
-    updateSyncStatus('Oferta pronta. No outro dispositivo, leia o QR e devolva a resposta. Os dispositivos precisam estar na mesma rede local.');
+    const qrReady = await renderSyncQr(document.getElementById('syncOfferQr'), session.signal);
+    updateSyncStatus(qrReady
+      ? 'Oferta pronta. No outro dispositivo, leia o QR e devolva a resposta. Os dispositivos precisam estar na mesma rede local.'
+      : 'Oferta pronta. Copie o texto de conexão para o outro dispositivo.');
   } catch (error) {
     updateSyncStatus(`Não foi possível iniciar o pareamento: ${error.message}`, true);
   }
@@ -5027,8 +5114,10 @@ async function createP2PSyncAnswer() {
     document.getElementById('syncAnswerPanel').hidden = false;
     document.getElementById('syncAnswerSignal').value = session.signal;
     document.getElementById('syncAnswerCode').value = session.code;
-    renderSyncQr(document.getElementById('syncAnswerQr'), session.signal);
-    updateSyncStatus('Resposta pronta. Leia o QR no dispositivo de origem ou copie o texto de conexão.');
+    const qrReady = await renderSyncQr(document.getElementById('syncAnswerQr'), session.signal);
+    updateSyncStatus(qrReady
+      ? 'Resposta pronta. Leia o QR no dispositivo de origem ou copie o texto de conexão.'
+      : 'Resposta pronta. Copie o texto de conexão para o dispositivo de origem.');
   } catch (error) {
     updateSyncStatus(`Não foi possível criar a resposta: ${error.message}`, true);
   }
@@ -5412,6 +5501,9 @@ function attachEventListeners() {
   if (document.getElementById('downloadSettingsBackupButton')) {
     document.getElementById('downloadSettingsBackupButton').addEventListener('click', backupData);
   }
+  document.getElementById('dashboardImportBackupButton')?.addEventListener('click', () => {
+    document.getElementById('backupImportInput')?.click();
+  });
   document.getElementById('selectAllBackupSections')?.addEventListener('click', () => {
     document.querySelectorAll('[data-backup-section]').forEach((input) => { input.checked = true; });
   });
@@ -8043,6 +8135,6 @@ function deleteGoal(index) {
 }
 
 window.addEventListener('DOMContentLoaded', () => {
-  init();
-  initNewFeatures();
+  runInitializationStep('a interface', init);
+  runInitializationStep('os recursos de planejamento', initNewFeatures);
 });

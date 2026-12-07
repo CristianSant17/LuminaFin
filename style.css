@@ -69,6 +69,38 @@
   --transition-slow: 0.3s ease;
 }
 
+.sidebar .brand,
+.sidebar .nav-menu,
+.sidebar .sidebar-footer {
+  flex-shrink: 0;
+}
+
+.sidebar .sidebar-footer > .secondary-button {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  height: 44px;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  padding: 0.65rem 1rem;
+  overflow: hidden;
+}
+
+.sidebar .sidebar-footer > .secondary-button > i {
+  flex: 0 0 1.1rem;
+  width: 1.1rem;
+  text-align: center;
+}
+
+.sidebar-button-label {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 body {
   margin: 0;
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -544,6 +576,9 @@ button {
   box-shadow: var(--shadow-lg);
   margin: var(--space);
   height: calc(100vh - 2 * var(--space));
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .hamburger-button {
@@ -1440,8 +1475,16 @@ textarea {
   width: min(960px, calc(100vw - 32px));
 }
 
-#transactionModal .form-grid {
+#transactionModal #transactionForm > .form-grid {
   grid-template-columns: repeat(3, minmax(180px, 1fr));
+}
+
+#transactionModal #transactionForm > .form-grid > .full-width {
+  grid-column: 1 / -1;
+}
+
+#transactionModal #transactionForm > .form-grid > fieldset.full-width .form-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 #transactionModal input,
@@ -1467,6 +1510,13 @@ textarea {
   width: 100%;
   min-width: 0;
   text-overflow: clip;
+}
+
+@media (max-width: 640px) {
+  #transactionModal #transactionForm > .form-grid,
+  #transactionModal #transactionForm > .form-grid > fieldset.full-width .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .modal-content header {
@@ -2346,7 +2396,8 @@ body.theme-light .chapter-tab.active {
   align-items: center;
 }
 
-.footer-socials a {
+.footer-socials a,
+.footer-socials .footer-social-placeholder {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2366,7 +2417,13 @@ body.theme-light .chapter-tab.active {
   box-shadow: 0 4px 12px rgba(56, 189, 248, 0.15);
 }
 
-.footer-socials a i {
+.footer-socials .footer-social-placeholder {
+  opacity: 0.6;
+  cursor: help;
+}
+
+.footer-socials a i,
+.footer-socials .footer-social-placeholder i {
   font-size: 1rem;
 }
 
@@ -2376,7 +2433,8 @@ body.theme-light .app-footer {
 }
 
 body.theme-light .footer-section p,
-body.theme-light .footer-socials a {
+body.theme-light .footer-socials a,
+body.theme-light .footer-socials .footer-social-placeholder {
   color: #6b7280;
 }
 
@@ -2384,7 +2442,8 @@ body.theme-light .footer-section strong {
   color: #0ea5e9;
 }
 
-body.theme-light .footer-socials a {
+body.theme-light .footer-socials a,
+body.theme-light .footer-socials .footer-social-placeholder {
   background: rgba(14, 165, 233, 0.08);
   border-color: rgba(14, 165, 233, 0.15);
   color: #0ea5e9;
@@ -4100,6 +4159,19 @@ label {
   display: none;
 }
 
+.initialization-error {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--ds-danger);
+  border-radius: var(--radius);
+  background: var(--ds-danger-soft);
+  color: var(--ds-ink);
+}
+
+.initialization-error p {
+  margin: 0.2rem 0;
+}
+
 .service-worker-update-banner p {
   margin: 0.15rem 0 0;
   color: var(--text-secondary);
@@ -4712,6 +4784,10 @@ body.theme-light .primary-button:hover {
     padding: 8px;
     font-size: 0.82rem;
     white-space: normal;
+  }
+
+  .topbar-actions #dashboardImportBackupButton {
+    grid-column: 1 / -1;
   }
 
   .panel-header,
@@ -5746,17 +5822,28 @@ body.theme-light .primary-button:hover {
 
   #transactions > .panel-header {
     display: grid;
-    grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr);
+    grid-template-columns: minmax(0, 1fr);
     align-items: start;
     min-height: 0;
   }
 
-  #dashboard > .panel-header .filter-row,
-  #transactions > .panel-header .filter-row {
+  #dashboard > .panel-header .filter-row {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 135px), 1fr));
     align-items: end;
     min-width: 0;
+  }
+
+  #transactions > .panel-header .filter-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+    align-items: end;
+    min-width: 0;
+  }
+
+  #transactions > .panel-header .filter-row > label:first-child,
+  #transactions > .panel-header .filter-row > label:nth-child(3) {
+    grid-column: span 2;
   }
 
   #dashboard > .panel-header .filter-row > *,

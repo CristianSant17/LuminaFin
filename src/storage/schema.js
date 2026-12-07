@@ -1,9 +1,18 @@
 import { toCents } from '../core/money.js';
 import { normalizeMissionState } from '../core/missions.js';
-import { normalizeAppearanceSettings } from '../core/appearance.js';
+import { getDefaultAppearanceColors, normalizeAppearanceSettings } from '../core/appearance.js';
 
 export const STORAGE_KEY = 'LuminaFin-v1';
 export const SCHEMA_VERSION = 5;
+
+const LEGACY_DEFAULT_APPEARANCE_COLORS = {
+  background: '#0b1120',
+  header: '#111827',
+  card: '#111827',
+  accent: '#38bdf8',
+  text: '#edf3fa',
+  border: '#9db1c8'
+};
 
 export const DEFAULT_COFFER_SETTINGS = Object.freeze({
   annualCdiBps: 1200,
@@ -345,21 +354,14 @@ export function createEmptyState() {
       baseCurrency: 'BRL',
       interfaceMode: 'essential',
       demoMode: false,
-      theme: 'light',
+      theme: 'dark',
       themeMode: 'dark',
       language: 'pt-BR',
       notifications: true,
       notificationsEnabled: true,
       notifyOnLimitReached: 80,
       annualInflationBps: 0,
-      colors: {
-        background: '#0b1120',
-        header: '#111827',
-        card: '#111827',
-        accent: '#38bdf8',
-        text: '#edf3fa',
-        border: '#9db1c8'
-      },
+      colors: getDefaultAppearanceColors('dark'),
       appearance: {
         density: 'comfortable',
         radiusScale: 1,
@@ -459,6 +461,12 @@ export function migrateState(raw, sidecar = {}) {
   state.settings.themeMode = ['light', 'dark'].includes(state.settings.themeMode)
     ? state.settings.themeMode
     : (['light', 'dark'].includes(state.settings.theme) ? state.settings.theme : 'dark');
+  if (Object.entries(LEGACY_DEFAULT_APPEARANCE_COLORS).every(([key, value]) => (
+    state.settings.colors?.[key]?.toLowerCase() === value
+  ))) {
+    state.settings.colors = getDefaultAppearanceColors(state.settings.themeMode);
+  }
+  state.settings.theme = state.settings.themeMode;
   if (source.settings?.notificationsEnabled === undefined
     && typeof source.settings?.notifications === 'boolean') {
     state.settings.notificationsEnabled = source.settings.notifications;

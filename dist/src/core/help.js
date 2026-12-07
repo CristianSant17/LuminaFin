@@ -20,6 +20,22 @@ export const HELP_TOPICS = [
     ]
   },
   {
+    id: 'installation',
+    level: 'essential',
+    title: 'Instalar o app',
+    intro: 'A instalação depende do suporte do navegador e pode não aparecer como botão.',
+    blocks: [
+      {
+        title: 'Instalação manual',
+        items: [
+          'Chrome ou Edge (Android e desktop): abra o menu ⋮ e escolha “Instalar LuminaFin” ou “Adicionar à tela inicial”.',
+          'iPhone ou iPad: abra esta página no Safari, toque em Compartilhar e escolha “Adicionar à Tela de Início”.',
+          'Se a opção não estiver disponível, continue usando o site no navegador; o LuminaFin permanece gratuito e seus dados ficam neste dispositivo.'
+        ]
+      }
+    ]
+  },
+  {
     id: 'navigation',
     level: 'essential',
     title: 'Navegação',
